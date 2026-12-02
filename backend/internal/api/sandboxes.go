@@ -584,7 +584,12 @@ func (s *Server) sandboxJSONWithProject(sb *db.Sandbox, projectID string) map[st
 	}
 
 	var sandboxURL string
-	if s.cfg != nil {
+	if s.cfg != nil && s.cfg.SandboxPublicBaseURL != "" {
+		sandboxURL = strings.TrimRight(
+			s.cfg.SandboxPublicBaseURL,
+			"/",
+		) + "/sandbox/" + sb.Subdomain + "/"
+	} else if s.cfg != nil {
 		sandboxURL = "http://" + sb.Subdomain + "." + s.cfg.SandboxBaseDomain
 		if s.cfg.GatewayPort != 80 && s.cfg.GatewayPort != 443 && s.cfg.GatewayPort > 0 {
 			sandboxURL += fmt.Sprintf(":%d", s.cfg.GatewayPort)

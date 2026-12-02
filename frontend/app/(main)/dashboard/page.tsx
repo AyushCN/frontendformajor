@@ -187,7 +187,7 @@ export default function SandboxesDashboard() {
       </div>
 
       {/* Metric Stat Pills (Lumio Style) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-xs flex flex-col justify-between transition-colors">
           <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
             Total Sandboxes
@@ -221,18 +221,6 @@ export default function SandboxesDashboard() {
               {buildingCount}
             </span>
             <span className="text-xs text-sky-600/70 dark:text-sky-400/60">BuildKit queue</span>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-xs flex flex-col justify-between transition-colors">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
-            Isolation Protocol
-          </span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-sm font-bold text-on-surface font-mono">
-              gVisor runsc
-            </span>
-            <span className="text-xs text-emerald-600 dark:text-emerald-400">hardened</span>
           </div>
         </div>
       </div>

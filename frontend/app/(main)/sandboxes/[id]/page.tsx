@@ -513,7 +513,7 @@ export default function EnvironmentDetail() {
     }
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.hostname}:8080/api/sandboxes/${id}/logs/ws`;
+    const wsUrl = `${protocol}//${window.location.host}/api/sandboxes/${id}/logs/ws`;
     let ws: WebSocket | null = null;
     let isSubscribed = true;
 

@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -109,10 +110,47 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, g.cfg.GatewayMaxBodyBytes)
 	}
 
-	subdomain, err := g.subdomainFromHost(r.Host)
+	// Preserve the original URI for canonical alias redirects.
+	originalRequestURI := r.URL.RequestURI()
+
+	// Resolve either a public path-based preview or a hostname-based preview.
+	subdomain, upstreamEscapedPath, pathRouted, err := parseSandboxPath(
+		r.URL.EscapedPath(),
+	)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(
+			w,
+			"Invalid sandbox preview path: "+err.Error(),
+			http.StatusBadRequest,
+		)
 		return
+	}
+
+	if !pathRouted {
+		subdomain, err = g.subdomainFromHost(r.Host)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	} else {
+		upstreamPath, unescapeErr := url.PathUnescape(upstreamEscapedPath)
+		if unescapeErr != nil {
+			http.Error(
+				w,
+				"Invalid escaped sandbox request path.",
+				http.StatusBadRequest,
+			)
+			return
+		}
+
+		r.URL.Path = upstreamPath
+
+		// Preserve encoded path characters when forwarding upstream.
+		if (&url.URL{Path: upstreamPath}).EscapedPath() != upstreamEscapedPath {
+			r.URL.RawPath = upstreamEscapedPath
+		} else {
+			r.URL.RawPath = ""
+		}
 	}
 
 	// We show a "gateway still warming the sandbox" page while waking instead
@@ -127,15 +165,39 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 	// If accessed via an old alias subdomain rather than current primary subdomain,
 	// redirect seamlessly to the new canonical preview URL
 	if subdomain != sandbox.Subdomain {
-		baseDomain := "sandbox.localhost"
-		if g.cfg != nil && g.cfg.SandboxBaseDomain != "" {
-			baseDomain = g.cfg.SandboxBaseDomain
+		var targetURL string
+
+		if pathRouted {
+			targetURL = "/sandbox/" + sandbox.Subdomain + upstreamEscapedPath
+
+			if r.URL.RawQuery != "" {
+				targetURL += "?" + r.URL.RawQuery
+			}
+		} else {
+			baseDomain := "sandbox.localhost"
+
+			if g.cfg != nil && g.cfg.SandboxBaseDomain != "" {
+				baseDomain = g.cfg.SandboxBaseDomain
+			}
+
+			portStr := ""
+
+			if g.cfg != nil &&
+				g.cfg.GatewayPort > 0 &&
+				g.cfg.GatewayPort != 80 &&
+				g.cfg.GatewayPort != 443 {
+				portStr = fmt.Sprintf(":%d", g.cfg.GatewayPort)
+			}
+
+			targetURL = fmt.Sprintf(
+				"http://%s.%s%s%s",
+				sandbox.Subdomain,
+				baseDomain,
+				portStr,
+				originalRequestURI,
+			)
 		}
-		portStr := ""
-		if g.cfg != nil && g.cfg.GatewayPort > 0 && g.cfg.GatewayPort != 80 && g.cfg.GatewayPort != 443 {
-			portStr = fmt.Sprintf(":%d", g.cfg.GatewayPort)
-		}
-		targetURL := fmt.Sprintf("http://%s.%s%s%s", sandbox.Subdomain, baseDomain, portStr, r.URL.RequestURI())
+
 		http.Redirect(w, r, targetURL, http.StatusTemporaryRedirect)
 		return
 	}
@@ -221,6 +283,14 @@ func (g *Gateway) serve(w http.ResponseWriter, r *http.Request) {
 			// Tell the app which host the user actually typed so redirects and
 			// absolute links keep working from outside.
 			req.Header.Set("X-Forwarded-Host", r.Host)
+
+			if pathRouted {
+				req.Header.Set(
+					"X-Forwarded-Prefix",
+					"/sandbox/"+sandbox.Subdomain,
+				)
+			}
+
 			req.Host = fmt.Sprintf("%s:%d", ip, sandbox.InternalPort)
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -329,6 +399,96 @@ func (g *Gateway) subdomainFromHost(host string) (string, error) {
 		}
 	}
 	return "", fmt.Errorf("unrecognized sandbox host %q", host)
+}
+
+// parseSandboxPath recognizes public preview paths:
+//
+//	/sandbox/<subdomain>/
+//	/sandbox/<subdomain>/api/users
+//
+// It receives an escaped URL path so encoded separators cannot disguise
+// the sandbox identifier. The query string is handled separately by net/http.
+//
+// matched is false when this is not a sandbox preview route.
+func parseSandboxPath(escapedPath string) (
+	subdomain string,
+	upstreamPath string,
+	matched bool,
+	err error,
+) {
+	const prefix = "/sandbox/"
+
+	if !strings.HasPrefix(escapedPath, prefix) {
+		return "", "", false, nil
+	}
+
+	matched = true
+	remainder := strings.TrimPrefix(escapedPath, prefix)
+
+	if remainder == "" {
+		return "", "", true, fmt.Errorf("missing sandbox subdomain")
+	}
+
+	segment := remainder
+	rest := ""
+
+	if i := strings.IndexByte(remainder, '/'); i >= 0 {
+		segment = remainder[:i]
+		rest = remainder[i:]
+	}
+
+	// DNS labels must contain 1-63 lowercase ASCII characters,
+	// digits, or hyphens. Leading and trailing hyphens are invalid.
+	if len(segment) < 1 || len(segment) > 63 {
+		return "", "", true, fmt.Errorf("invalid sandbox subdomain length")
+	}
+
+	if segment[0] == '-' || segment[len(segment)-1] == '-' {
+		return "", "", true, fmt.Errorf("sandbox subdomain cannot start or end with hyphen")
+	}
+
+	for _, c := range segment {
+		if !((c >= 'a' && c <= 'z') ||
+			(c >= '0' && c <= '9') || c == '-') {
+			return "", "", true, fmt.Errorf("invalid sandbox subdomain character")
+		}
+	}
+
+	if rest == "" {
+		rest = "/"
+	}
+
+	if err := validateSandboxUpstreamPath(rest); err != nil {
+		return "", "", true, err
+	}
+
+	return segment, rest, true, nil
+}
+
+// validateSandboxUpstreamPath validates escaped upstream path segments.
+// It rejects traversal segments, malformed escaping, and encoded separators
+// without rejecting ordinary dotted filenames.
+func validateSandboxUpstreamPath(escapedPath string) error {
+	if escapedPath == "" || escapedPath[0] != '/' {
+		return fmt.Errorf("upstream path must be absolute")
+	}
+
+	for _, escapedSegment := range strings.Split(escapedPath, "/") {
+		segment, err := url.PathUnescape(escapedSegment)
+		if err != nil {
+			return fmt.Errorf("malformed escaped path segment")
+		}
+
+		if segment == "." || segment == ".." {
+			return fmt.Errorf("path traversal segment is not allowed")
+		}
+
+		if strings.ContainsAny(segment, `/\`) {
+			return fmt.Errorf("encoded path separator is not allowed")
+		}
+	}
+
+	return nil
 }
 
 func (g *Gateway) authenticateRequest(r *http.Request) (*db.User, error) {

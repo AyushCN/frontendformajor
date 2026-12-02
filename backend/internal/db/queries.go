@@ -60,10 +60,47 @@ func (s *Store) UpsertUser(u *User) error {
 	if err != nil {
 		return fmt.Errorf("db: looking up user: %w", err)
 	}
-	// Preserve the stable UUID; refresh everything else.
+	// Preserve the stable UUID and profile fields; refresh OAuth identity fields.
 	u.ID = existing.ID
 	u.CreatedAt = existing.CreatedAt
+	if u.Bio == "" {
+		u.Bio = existing.Bio
+	}
+	if u.Pronouns == "" {
+		u.Pronouns = existing.Pronouns
+	}
+	if u.Location == "" {
+		u.Location = existing.Location
+	}
+	if u.Website == "" {
+		u.Website = existing.Website
+	}
 	return s.db.Save(u).Error
+}
+
+// UpdateUserProfile updates editable profile fields for an authenticated user.
+func (s *Store) UpdateUserProfile(userID, username, bio, pronouns, location, website string) (*User, error) {
+	updates := map[string]any{
+		"bio":      bio,
+		"pronouns": pronouns,
+		"location": location,
+		"website":  website,
+	}
+	if username != "" {
+		updates["username"] = username
+	}
+	if err := s.db.Model(&User{}).Where("id = ?", userID).Updates(updates).Error; err != nil {
+		return nil, fmt.Errorf("db: updating user profile %s: %w", userID, err)
+	}
+	return s.GetUser(userID)
+}
+
+// DeleteUser removes a user account and cascades owned records.
+func (s *Store) DeleteUser(userID string) error {
+	if err := s.db.Delete(&User{}, "id = ?", userID).Error; err != nil {
+		return fmt.Errorf("db: deleting user %s: %w", userID, err)
+	}
+	return nil
 }
 
 // GetUserByGithubID fetches a user by their GitHub numeric identity.

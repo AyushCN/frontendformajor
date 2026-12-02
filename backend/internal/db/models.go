@@ -79,6 +79,10 @@ type User struct {
 	Username    string `gorm:"not null"`
 	Email       string
 	AvatarURL   string
+	Bio         string    `gorm:"not null;default:''"`
+	Pronouns    string    `gorm:"not null;default:''"`
+	Location    string    `gorm:"not null;default:''"`
+	Website     string    `gorm:"not null;default:''"`
 	GithubToken []byte    `gorm:"not null"` // AES-GCM encrypted at rest
 	CreatedAt   time.Time `gorm:"default:now()"`
 }
@@ -137,9 +141,9 @@ type Sandbox struct {
 	// SandboxMode is "deployment" (default) or "development".
 	// In development mode the workspace is bind-mounted into a live container
 	// instead of triggering a full image rebuild on every save.
-	SandboxMode        SandboxMode `gorm:"column:sandbox_mode;type:text;not null;default:deployment"`
-	DevContainerID     string      `gorm:"column:dev_container_id;type:text"`
-	DevContainerPort   int         `gorm:"column:dev_container_port"`
+	SandboxMode      SandboxMode `gorm:"column:sandbox_mode;type:text;not null;default:deployment"`
+	DevContainerID   string      `gorm:"column:dev_container_id;type:text"`
+	DevContainerPort int         `gorm:"column:dev_container_port"`
 }
 
 // LifetimeWarning records that a particular expiry threshold ("24h", "1h",

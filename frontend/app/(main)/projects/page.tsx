@@ -153,14 +153,16 @@ export default function ProjectsPage() {
   const myProjects = allProjects.filter((p: any) => {
     if (p.isDefault === true || p.id === "default-project") return false;
     if (p.isOwner !== undefined) return p.isOwner === true;
+    if (currentUser?.id && p.createdBy === currentUser.id) return true;
     if (currentUser?.email && p.createdBy === currentUser.email) return true;
     if (Array.isArray(p.collaborators)) {
       const owner = p.collaborators.find((c: any) => c.role === "OWNER");
       if (owner && (owner.userId === currentUser?.id || owner.user?.email === currentUser?.email)) {
         return true;
       }
+      if (currentUser) return false;
     }
-    return true; // default fallback to owned
+    return false;
   });
 
   const sharedProjects = allProjects.filter((p: any) => {
@@ -498,8 +500,14 @@ export default function ProjectsPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {sharedProjects.map((proj: any, idx: number) => {
-                const userRole = proj.userRole || proj.role || "EDITOR";
-                const ownerName = proj.createdBy || "Project Owner";
+                const myMembership = Array.isArray(proj.collaborators) && currentUser
+                  ? proj.collaborators.find((c: any) => c.userId === currentUser.id || c.user?.email === currentUser.email)
+                  : null;
+                const userRole = proj.userRole || proj.role || myMembership?.role || "EDITOR";
+                const ownerMember = Array.isArray(proj.collaborators)
+                  ? proj.collaborators.find((c: any) => c.role === "OWNER")
+                  : null;
+                const ownerName = ownerMember?.user?.username || ownerMember?.user?.email || proj.createdBy || "Project Owner";
 
                 return (
                   <motion.div

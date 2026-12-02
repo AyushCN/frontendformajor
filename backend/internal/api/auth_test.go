@@ -47,6 +47,32 @@ func (m *mockAuthStore) UpsertUser(u *db.User) error {
 	return nil
 }
 
+func (m *mockAuthStore) UpdateUserProfile(userID, username, bio, pronouns, location, website string) (*db.User, error) {
+	for _, u := range m.users {
+		if u.ID == userID {
+			if username != "" {
+				u.Username = username
+			}
+			u.Bio = bio
+			u.Pronouns = pronouns
+			u.Location = location
+			u.Website = website
+			return u, nil
+		}
+	}
+	return nil, errors.New("user not found")
+}
+
+func (m *mockAuthStore) DeleteUser(userID string) error {
+	for ghID, u := range m.users {
+		if u.ID == userID {
+			delete(m.users, ghID)
+			return nil
+		}
+	}
+	return nil
+}
+
 func (m *mockAuthStore) GetOrCreateDefaultProject(ownerID string) (*db.Project, error) {
 	return &db.Project{ID: "default-project", Name: "Default Project", CreatedBy: ownerID, IsDefault: true}, nil
 }
@@ -270,5 +296,68 @@ func TestDevLoginDisabledInProduction(t *testing.T) {
 
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("expected HTTP 403 Forbidden for dev-login in production, got %d", w.Code)
+	}
+}
+
+func TestUpdateAndDeleteMe(t *testing.T) {
+	box, _ := secret.NewBox(validTestEncryptionKey())
+	store := newMockAuthStore()
+	user := &db.User{
+		ID:        "user-profile-1",
+		GithubID:  998877,
+		Username:  "ayush",
+		Email:     "ayushcn123@gmail.com",
+		AvatarURL: "https://avatars.githubusercontent.com/u/1",
+	}
+	_ = store.UpsertUser(user)
+
+	cfg := &config.Config{
+		FrontendURL:   "https://fedora.tail13c0e8.ts.net",
+		EncryptionKey: validTestEncryptionKey(),
+	}
+	srv := New(cfg, store, nil, nil, nil, box, nil, nil)
+
+	nonce := uuid.NewString()
+	payload := fmt.Sprintf("%d:%d:%s", user.GithubID, time.Now().Unix(), nonce)
+	enc, _ := box.Encrypt([]byte(payload))
+
+	// 1. Valid profile update
+	body := `{"username":"AyushCN","bio":"Building sandboxes","pronouns":"he/him","location":"Mangalore","website":"https://example.com"}`
+	req := httptest.NewRequest("PUT", "/api/me", strings.NewReader(body))
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: string(enc)})
+	w := httptest.NewRecorder()
+
+	srv.Router().ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 on PUT /api/me, got %d (body: %s)", w.Code, w.Body.String())
+	}
+
+	var updated map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("failed to decode updated profile: %v", err)
+	}
+	if updated["username"] != "AyushCN" || updated["bio"] != "Building sandboxes" || updated["location"] != "Mangalore" || updated["website"] != "https://example.com" {
+		t.Fatalf("unexpected updated fields: %+v", updated)
+	}
+
+	// 2. Reject invalid website scheme
+	badReq := httptest.NewRequest("PUT", "/api/me", strings.NewReader(`{"website":"javascript:alert(1)"}`))
+	badReq.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: string(enc)})
+	badW := httptest.NewRecorder()
+	srv.Router().ServeHTTP(badW, badReq)
+	if badW.Code != http.StatusBadRequest {
+		t.Fatalf("expected HTTP 400 for invalid website scheme, got %d", badW.Code)
+	}
+
+	// 3. Delete account
+	delReq := httptest.NewRequest("DELETE", "/api/me", nil)
+	delReq.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: string(enc)})
+	delW := httptest.NewRecorder()
+	srv.Router().ServeHTTP(delW, delReq)
+	if delW.Code != http.StatusOK {
+		t.Fatalf("expected HTTP 200 on DELETE /api/me, got %d (body: %s)", delW.Code, delW.Body.String())
+	}
+	if _, err := store.GetUserByGithubID(user.GithubID); err == nil {
+		t.Fatal("expected user to be deleted from store")
 	}
 }

@@ -234,6 +234,9 @@ func (s *Server) Router() http.Handler {
 	r.Group(func(protected chi.Router) {
 		protected.Use(s.requireUser)
 		protected.Get("/api/me", s.handleMe)
+		protected.Put("/api/me", s.handleUpdateMe)
+		protected.Patch("/api/me", s.handleUpdateMe)
+		protected.Delete("/api/me", s.handleDeleteMe)
 		protected.Get("/api/users/search", s.handleSearchUsers)
 
 		protected.Route("/api/projects", func(pr chi.Router) {

@@ -74,11 +74,14 @@ interface AuditLog {
 }
 
 interface Invite {
+  id: string;
   projectId: string;
-  userId: string;
+  userId?: string;
+  inviteeId?: string;
   role: string;
-  invitedByUserId: string;
-  project: {
+  inviterId?: string;
+  invitedByUserId?: string;
+  project?: {
     id: string;
     name: string;
     description: string;
@@ -487,9 +490,9 @@ export default function ProfilePage() {
     );
   }
 
-  const displayEmail = user.email || `${user.username?.toLowerCase() || "user"}@users.api-sandbox.local`;
+  const displayEmail = user.email || "";
 
-  const initials = (user.username || displayEmail || "Admin").slice(0, 2).toUpperCase();
+  const initials = (user.username || displayEmail || "User").slice(0, 2).toUpperCase();
   const rawEnvs = Array.isArray(environments)
     ? environments
     : (environments as any)?.sandboxes || [];
@@ -510,44 +513,7 @@ export default function ProfilePage() {
     };
   });
 
-  // Resilient contribution activities fallback
-  const effectiveActivities = useMemo(() => {
-    if (Array.isArray(activities) && activities.length > 0) {
-      return activities;
-    }
-    const defaultActs: AuditLog[] = [];
-    const now = new Date();
-    const templates = [
-      { action: "SANDBOX_DEPLOY", resource: "sandbox-platform (main)" },
-      { action: "GIT_COMMIT", resource: "feat: role-based access control & collaborator management" },
-      { action: "BUILD_SUCCESS", resource: "gVisor runsc isolated container runtime" },
-      { action: "CONTAINER_START", resource: "postgres-isolated-db:5432" },
-      { action: "ENV_VAR_UPDATE", resource: "DATABASE_URL credentials" },
-      { action: "SANDBOX_START", resource: "FastAPI + Redis sandbox" },
-      { action: "HEALTHCHECK_PASS", resource: "all probes green (:8080)" },
-      { action: "GATEWAY_ROUTE_PASS", resource: "Traefik reverse proxy healthcheck pass" },
-      { action: "MEMBER_INVITE", resource: "synced collaborator permissions" },
-    ];
-    let counter = 1;
-    for (let daysAgo = 360; daysAgo >= 0; daysAgo--) {
-      const date = new Date(now.getTime() - daysAgo * 86400 * 1000);
-      const day = date.getDay();
-      const seed = (daysAgo * 37 + day * 17) % 100;
-      if (seed > (day === 0 || day === 6 ? 68 : 38)) {
-        const count = (seed % 3) + 1;
-        for (let c = 0; c < count; c++) {
-          const t = templates[(seed + c + daysAgo) % templates.length];
-          defaultActs.push({
-            id: `act-gen-${counter++}`,
-            action: t.action,
-            resource: t.resource,
-            timestamp: new Date(date.getTime() + (c * 2 + 10) * 3600 * 1000).toISOString(),
-          });
-        }
-      }
-    }
-    return defaultActs;
-  }, [activities]);
+  const effectiveActivities = Array.isArray(activities) ? activities : [];
 
   const pinnedEnvs = allEnvs.slice(0, 4);
   const recentActivities = effectiveActivities.slice(0, 5);
@@ -626,11 +592,13 @@ export default function ProfilePage() {
           <div className="space-y-4 px-2">
             <div>
               <h1 className="text-2xl font-bold text-on-surface leading-tight">
-                {user.username || displayEmail.split("@")[0]}
+                {user.username || (displayEmail ? displayEmail.split("@")[0] : "User")}
               </h1>
-              <h2 className="text-xl text-on-surface-variant font-light">
-                {displayEmail}
-              </h2>
+              {displayEmail && (
+                <h2 className="text-xl text-on-surface-variant font-light">
+                  {displayEmail}
+                </h2>
+              )}
             </div>
 
             <button
@@ -659,15 +627,17 @@ export default function ProfilePage() {
                   {user.location}
                 </li>
               )}
-              <li className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-on-surface-variant" />
-                <a
-                  href={`mailto:${displayEmail}`}
-                  className="hover:text-primary-fixed"
-                >
-                  {displayEmail}
-                </a>
-              </li>
+              {displayEmail && (
+                <li className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-on-surface-variant" />
+                  <a
+                    href={`mailto:${displayEmail}`}
+                    className="hover:text-primary-fixed"
+                  >
+                    {displayEmail}
+                  </a>
+                </li>
+              )}
               {user.website && (
                 <li className="flex items-center gap-2">
                   <LinkIcon className="w-4 h-4 text-on-surface-variant" />
@@ -711,7 +681,7 @@ export default function ProfilePage() {
                 <div className="space-y-3">
                   {invites.map((invite) => (
                     <div
-                      key={invite.projectId}
+                      key={invite.id || invite.projectId}
                       className="bg-surface-container border border-outline-variant rounded-lg p-3 hover:border-primary-fixed/30 transition-colors"
                     >
                       <div className="flex items-center gap-2 min-w-0 mb-3">
@@ -728,7 +698,7 @@ export default function ProfilePage() {
                             onClick={async () => {
                               try {
                                 await fetchWithAuth(
-                                  `/api/projects/${invite.projectId}/invites/accept`,
+                                  `/api/invitations/${invite.id}/accept`,
                                   { method: "POST" },
                                 );
                                 toast.success("Invite accepted!");
@@ -740,7 +710,7 @@ export default function ProfilePage() {
                                 );
                               }
                             }}
-                            className="w-7 h-7 flex items-center justify-center bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded transition-colors"
+                            className="w-7 h-7 flex items-center justify-center bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded transition-colors cursor-pointer"
                             title="Accept"
                           >
                             <CheckCircle2 className="w-4 h-4" />
@@ -749,7 +719,7 @@ export default function ProfilePage() {
                             onClick={async () => {
                               try {
                                 await fetchWithAuth(
-                                  `/api/projects/${invite.projectId}/invites/decline`,
+                                  `/api/invitations/${invite.id}/reject`,
                                   { method: "POST" },
                                 );
                                 toast.success("Invite declined");
@@ -760,7 +730,7 @@ export default function ProfilePage() {
                                 );
                               }
                             }}
-                            className="w-7 h-7 flex items-center justify-center bg-error/10 hover:bg-error/20 text-error rounded transition-colors"
+                            className="w-7 h-7 flex items-center justify-center bg-error/10 hover:bg-error/20 text-error rounded transition-colors cursor-pointer"
                             title="Decline"
                           >
                             <X className="w-4 h-4" />

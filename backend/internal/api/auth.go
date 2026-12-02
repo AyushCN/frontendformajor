@@ -184,14 +184,127 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not signed in", http.StatusUnauthorized)
 		return
 	}
+
+	// Lazily backfill email from GitHub /user/emails if stored email is empty
+	// (e.g. users who logged in when their GitHub email was private).
+	if user.Email == "" && len(user.GithubToken) > 0 && s.box != nil && s.store != nil && s.cfg != nil && s.cfg.GitHubClientID != "" {
+		if tokenBytes, err := s.box.Decrypt(user.GithubToken); err == nil && len(tokenBytes) > 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+			if profile, err := s.fetchGithubUser(ctx, string(tokenBytes)); err == nil && profile.Email != "" {
+				user.Email = s.truncate(profile.Email, 512)
+				_ = s.store.UpsertUser(user)
+			}
+			cancel()
+		}
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"id":         user.ID,
 		"github_id":  user.GithubID,
 		"username":   user.Username,
 		"email":      user.Email,
 		"avatar_url": user.AvatarURL,
+		"avatarUrl":  user.AvatarURL,
+		"bio":        user.Bio,
+		"pronouns":   user.Pronouns,
+		"location":   user.Location,
+		"website":    user.Website,
 		"dev":        s.cfg.DevAuth,
 	})
+}
+
+// handleUpdateMe updates the authenticated user's profile metadata.
+func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.userFrom(r)
+	if !ok {
+		http.Error(w, "not signed in", http.StatusUnauthorized)
+		return
+	}
+
+	var req struct {
+		Username string `json:"username"`
+		Bio      string `json:"bio"`
+		Pronouns string `json:"pronouns"`
+		Location string `json:"location"`
+		Website  string `json:"website"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	username := s.truncate(strings.TrimSpace(req.Username), 100)
+	if username == "" {
+		username = user.Username
+	}
+	website := s.truncate(strings.TrimSpace(req.Website), 512)
+	if website != "" && !strings.HasPrefix(website, "http://") && !strings.HasPrefix(website, "https://") {
+		writeErr(w, http.StatusBadRequest, "website must start with http:// or https://")
+		return
+	}
+
+	updated, err := s.store.UpdateUserProfile(
+		user.ID,
+		username,
+		s.truncate(strings.TrimSpace(req.Bio), 500),
+		s.truncate(strings.TrimSpace(req.Pronouns), 64),
+		s.truncate(strings.TrimSpace(req.Location), 120),
+		website,
+	)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to update profile")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"id":         updated.ID,
+		"github_id":  updated.GithubID,
+		"username":   updated.Username,
+		"email":      updated.Email,
+		"avatar_url": updated.AvatarURL,
+		"avatarUrl":  updated.AvatarURL,
+		"bio":        updated.Bio,
+		"pronouns":   updated.Pronouns,
+		"location":   updated.Location,
+		"website":    updated.Website,
+		"dev":        s.cfg.DevAuth,
+	})
+}
+
+// handleDeleteMe deletes the authenticated user's account and clears their session.
+func (s *Server) handleDeleteMe(w http.ResponseWriter, r *http.Request) {
+	user, ok := s.userFrom(r)
+	if !ok {
+		http.Error(w, "not signed in", http.StatusUnauthorized)
+		return
+	}
+
+	if cookie, err := r.Cookie(oauthStateCookie); err == nil && cookie.Value != "" {
+		if plain, dErr := s.box.Decrypt([]byte(cookie.Value)); dErr == nil {
+			parts := strings.Split(string(plain), ":")
+			if len(parts) >= 3 && s.cache != nil {
+				_ = s.cache.RevokeSession(r.Context(), parts[2], 30*24*time.Hour)
+			}
+		}
+	}
+
+	if err := s.store.DeleteUser(user.ID); err != nil {
+		writeErr(w, http.StatusInternalServerError, "failed to delete account")
+		return
+	}
+
+	isSecure := r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" || strings.HasPrefix(s.cfg.FrontendURL, "https://")
+	http.SetCookie(w, &http.Cookie{
+		Name:     oauthStateCookie,
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isSecure,
+		MaxAge:   -1,
+		Expires:  time.Unix(0, 0),
+	})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // handleLogout clears the session cookie and blacklists the session nonce in Redis.
@@ -292,8 +405,8 @@ type githubProfile struct {
 	Login     string
 }
 
-// fetchGithubUser calls GitHub's /user endpoint with the OAuth token using the
-// official go-github client.
+// fetchGithubUser calls GitHub's /user endpoint (and /user/emails when the
+// public profile email is hidden) using the official go-github client.
 func (s *Server) fetchGithubUser(ctx context.Context, token string) (*githubProfile, error) {
 	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
 	client := gh.NewClient(oauth2.NewClient(ctx, ts))
@@ -301,9 +414,40 @@ func (s *Server) fetchGithubUser(ctx context.Context, token string) (*githubProf
 	if err != nil {
 		return nil, fmt.Errorf("fetching github user: %w", err)
 	}
+
+	email := strings.TrimSpace(ghUser.GetEmail())
+	if email == "" {
+		emails, _, eErr := client.Users.ListEmails(ctx, nil)
+		if eErr == nil {
+			// Prefer primary + verified, then any verified, then primary.
+			for _, e := range emails {
+				if e.GetPrimary() && e.GetVerified() && e.GetEmail() != "" {
+					email = e.GetEmail()
+					break
+				}
+			}
+			if email == "" {
+				for _, e := range emails {
+					if e.GetVerified() && e.GetEmail() != "" {
+						email = e.GetEmail()
+						break
+					}
+				}
+			}
+			if email == "" {
+				for _, e := range emails {
+					if e.GetPrimary() && e.GetEmail() != "" {
+						email = e.GetEmail()
+						break
+					}
+				}
+			}
+		}
+	}
+
 	return &githubProfile{
 		GithubID:  ghUser.GetID(),
-		Email:     ghUser.GetEmail(),
+		Email:     email,
 		AvatarURL: ghUser.GetAvatarURL(),
 		Login:     ghUser.GetLogin(),
 	}, nil

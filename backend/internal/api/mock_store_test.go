@@ -20,14 +20,14 @@ type unifiedMockStore struct {
 	projects            map[string]*db.Project
 	members             map[string]map[string]*db.ProjectMember // projectID -> userID -> member
 	sandboxes           map[string]*db.Sandbox
-	projectSandboxes    map[string]string                       // sandboxID -> projectID
-	sbProjects          map[string]string                       // alias for backward compatibility
+	projectSandboxes    map[string]string // sandboxID -> projectID
+	sbProjects          map[string]string // alias for backward compatibility
 	repositories        map[string]*db.Repository
-	projectRepositories map[string][]*db.ProjectRepository      // projectID -> list of ProjectRepository
-	envVars             map[string]map[string]*db.EnvVar        // sandboxID -> key -> EnvVar
-	invitations         map[string]*db.ProjectInvitation        // id -> invitation
-	deployments         map[string][]*db.Deployment             // sandboxID -> list of Deployments
-	databases           map[string][]*db.SandboxDatabase        // sandboxID -> list of Databases
+	projectRepositories map[string][]*db.ProjectRepository // projectID -> list of ProjectRepository
+	envVars             map[string]map[string]*db.EnvVar   // sandboxID -> key -> EnvVar
+	invitations         map[string]*db.ProjectInvitation   // id -> invitation
+	deployments         map[string][]*db.Deployment        // sandboxID -> list of Deployments
+	databases           map[string][]*db.SandboxDatabase   // sandboxID -> list of Databases
 	auditEvents         []*db.AuditEvent
 }
 
@@ -160,6 +160,30 @@ func (m *unifiedMockStore) GetUser(id string) (*db.User, error) {
 		return nil, errors.New("user not found")
 	}
 	return u, nil
+}
+
+func (m *unifiedMockStore) UpdateUserProfile(userID, username, bio, pronouns, location, website string) (*db.User, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.users[userID]
+	if !ok {
+		return nil, errors.New("user not found")
+	}
+	if username != "" {
+		u.Username = username
+	}
+	u.Bio = bio
+	u.Pronouns = pronouns
+	u.Location = location
+	u.Website = website
+	return u, nil
+}
+
+func (m *unifiedMockStore) DeleteUser(userID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.users, userID)
+	return nil
 }
 
 func (m *unifiedMockStore) SearchUsers(query string, limit int) ([]*db.User, error) {

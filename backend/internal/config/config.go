@@ -6,6 +6,7 @@ package config
 import (
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -49,6 +50,9 @@ type Config struct {
 	// SandboxBaseDomain is e.g. "sandbox.localhost"; sandboxes get their own
 	// <subdomain>.sandbox.localhost.
 	SandboxBaseDomain string
+	// SandboxPublicBaseURL is the public browser-facing preview origin (e.g. "https://fedora.tail13c0e8.ts.net").
+	// When set, sandbox previews generate path-based URLs: <SandboxPublicBaseURL>/sandbox/<subdomain>/
+	SandboxPublicBaseURL string
 
 	// Builder selects the container build engine ("railpack", "nixpacks").
 	// Defaults to "railpack".
@@ -124,6 +128,7 @@ func Load() (*Config, error) {
 		GatewayPort:               envIntDefault("GATEWAY_PORT", 8090),
 		FrontendURL:               envDefault("FRONTEND_URL", "http://localhost:3000"),
 		SandboxBaseDomain:         envDefault("SANDBOX_BASE_DOMAIN", "sandbox.localhost"),
+		SandboxPublicBaseURL:      envDefault("SANDBOX_PUBLIC_BASE_URL", ""),
 		Builder:                   strings.ToLower(envDefault("BUILDER", "railpack")),
 		NixpacksBin:               envDefault("NIXPACKS_BIN", "nixpacks"),
 		RailpackBin:               envDefault("RAILPACK_BIN", "railpack"),
@@ -157,6 +162,15 @@ func Load() (*Config, error) {
 
 	if cfg.Builder != "nixpacks" && cfg.Builder != "railpack" && cfg.Builder != "dockerfile" {
 		return nil, fmt.Errorf("config: BUILDER must be one of [railpack, nixpacks, dockerfile], got %q", cfg.Builder)
+	}
+	if cfg.SandboxPublicBaseURL != "" {
+		u, err := url.Parse(cfg.SandboxPublicBaseURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, fmt.Errorf("config: SANDBOX_PUBLIC_BASE_URL must be a valid http or https origin, got %q", cfg.SandboxPublicBaseURL)
+		}
+		if u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+			return nil, fmt.Errorf("config: SANDBOX_PUBLIC_BASE_URL must be an origin without credentials, path, query, or fragment, got %q", cfg.SandboxPublicBaseURL)
+		}
 	}
 	if cfg.DatabaseURL == "" || cfg.RedisURL == "" {
 		return nil, fmt.Errorf("config: DATABASE_URL and REDIS_URL are required (see .env.example)")

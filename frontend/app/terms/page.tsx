@@ -90,7 +90,7 @@ export default function TermsPage() {
               2. Best-Effort Isolation & Security Boundaries
             </h2>
             <p className="text-on-surface-variant">
-              Every sandbox operates within standard Linux container namespaces and cgroups, fortified optionally by Google gVisor (<code className="text-xs font-mono bg-surface-container px-1.5 py-0.5 rounded">runsc</code>) user-space kernel virtualization. While designed to prevent accidental cross-tenant interference:
+              Every sandbox operates within standard Linux container namespaces and cgroups with dropped capabilities and isolated network routing. While designed to prevent accidental cross-tenant interference:
             </p>
             <ul className="list-disc pl-5 space-y-2 text-on-surface-variant">
               <li>You agree not to intentionally exploit kernel vulnerabilities or attempt host privilege escalation.</li>

@@ -141,7 +141,7 @@ export default function LandingPage() {
           "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2064&auto=format&fit=crop",
       },
       {
-        title: "gVisor Runsc Hardening",
+        title: "Container Security Hardening",
         desc: "Multi-tenant container isolation protects your host filesystem.",
         image:
           "https://images.unsplash.com/photo-1770791779732-7d1ef12524f2?q=80&w=2021&auto=format&fit=crop",
@@ -492,11 +492,11 @@ export default function LandingPage() {
               <div className="flex items-center gap-3 mb-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-600" />
                 <span className="text-xs font-bold text-black uppercase tracking-wider">
-                  gVisor Sandbox
+                  Isolated Sandbox
                 </span>
               </div>
               <p className="text-xs text-neutral-500">
-                Virtualised kernel syscall isolation with strict CPU & memory
+                Linux namespace and cgroups isolation with strict CPU & memory
                 limits.
               </p>
             </div>
@@ -723,12 +723,12 @@ export default function LandingPage() {
                   </p>
                 </div>
 
-                <div id="gvisor-hardening" className="scroll-mt-32">
+                <div id="container-hardening" className="scroll-mt-32">
                   <h4 className={`text-lg font-bold mb-2 transition-colors ${isDark ? "text-white" : "text-[#1B1B1B]"}`}>
-                    gVisor Kernel Hardening
+                    Container Kernel Hardening
                   </h4>
                   <p className={`text-sm leading-relaxed transition-colors ${isDark ? "text-neutral-400" : "text-[#8C8880]"}`}>
-                    Multi-tenant process confinement powered by Google gVisor (<code className="font-mono text-xs px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10">runsc</code>). Virtualizes kernel syscalls with zero host kernel exposure.
+                    Multi-tenant process confinement powered by Linux cgroups v2, namespace boundaries, and restricted system capabilities.
                   </p>
                 </div>
 
@@ -1248,8 +1248,8 @@ export default function LandingPage() {
               </h4>
               <ul className="flex flex-col gap-3 text-xs text-white/60">
                 <li>
-                  <a href="#gvisor-hardening" className="hover:text-white transition-colors">
-                    gVisor Hardening
+                  <a href="#container-hardening" className="hover:text-white transition-colors">
+                    Security Hardening
                   </a>
                 </li>
                 <li>

@@ -179,4 +179,38 @@ func TestConfigValidationErrors(t *testing.T) {
 			t.Fatal("expected error when BUILD_CONCURRENCY exceeds 100")
 		}
 	})
+
+	t.Run("sandbox public base url validation", func(t *testing.T) {
+		setMinimalEnv(t)
+		t.Setenv("SANDBOX_PUBLIC_BASE_URL", "https://fedora.tail13c0e8.ts.net")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("unexpected error for valid SANDBOX_PUBLIC_BASE_URL: %v", err)
+		}
+		if cfg.SandboxPublicBaseURL != "https://fedora.tail13c0e8.ts.net" {
+			t.Errorf("expected %q, got %q", "https://fedora.tail13c0e8.ts.net", cfg.SandboxPublicBaseURL)
+		}
+
+		// Invalid scheme
+		t.Setenv("SANDBOX_PUBLIC_BASE_URL", "ftp://example.com")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected error for non-http/https scheme")
+		}
+
+		// Invalid credentials/path/query
+		t.Setenv("SANDBOX_PUBLIC_BASE_URL", "https://user:pass@example.com")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected error for credentials in origin")
+		}
+
+		t.Setenv("SANDBOX_PUBLIC_BASE_URL", "https://example.com/sandbox")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected error for path in origin")
+		}
+
+		t.Setenv("SANDBOX_PUBLIC_BASE_URL", "https://example.com?query=1")
+		if _, err := Load(); err == nil {
+			t.Fatal("expected error for query in origin")
+		}
+	})
 }
