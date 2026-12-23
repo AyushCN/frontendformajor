@@ -39,6 +39,26 @@ jobs:
           go build -v -o /dev/null ./cmd/migrate
           go build -v -o /dev/null ./cmd/rekey
 
+  rel09-maintenance-tests:
+    name: REL-09 Maintenance Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Run REL-09 tests
+        env:
+          PYTHONPATH: scripts
+        run: >-
+          python -B -m unittest -v
+          scripts.test_backup_db scripts.test_restore_db
+          scripts.test_retention_process scripts.test_prune_disk
+
   e2e-smoke-test:
     name: End-to-End Smoke Test (Docker & Gateway)
     needs: lint-and-unit-tests
@@ -166,7 +186,6 @@ jobs:
       - name: Run Maintenance Scripts Validation
         run: |
           ./scripts/cleanup_orphan_networks.sh
-          python3 -B scripts/test_prune_disk.py
 
       - name: Teardown Infrastructure
         if: always()
