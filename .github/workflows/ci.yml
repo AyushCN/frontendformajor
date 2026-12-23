@@ -166,7 +166,7 @@ jobs:
       - name: Run Maintenance Scripts Validation
         run: |
           ./scripts/cleanup_orphan_networks.sh
-          ./scripts/prune_disk.sh
+          python3 -B scripts/test_prune_disk.py
 
       - name: Teardown Infrastructure
         if: always()
