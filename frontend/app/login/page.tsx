@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { Terminal, Shield, CheckCircle2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Logo } from "@/components/Logo";
 
 export default function LoginPage() {
 
@@ -15,14 +16,7 @@ export default function LoginPage() {
 
       {/* Top Header */}
       <header className="w-full max-w-6xl mx-auto px-6 py-8 flex items-center justify-between z-10">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white font-black text-xs shrink-0 shadow-md group-hover:scale-105 transition-transform">
-            A
-          </div>
-          <span className="font-bold text-sm tracking-tight text-black dark:text-white">
-            API Sandbox
-          </span>
-        </Link>
+        <Logo href="/" className="group" />
         <div className="flex items-center gap-4">
           <ThemeToggle />
           <Link

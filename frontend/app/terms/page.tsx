@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
 import React from "react";
 import Link from "next/link";
 import { Shield, AlertTriangle, CheckCircle2, RefreshCw, Cpu, ArrowLeft } from "lucide-react";
@@ -11,17 +12,7 @@ export default function TermsPage() {
       {/* Top Header */}
       <header className="sticky top-0 z-50 w-full px-4 sm:px-8 py-3 bg-surface/85 backdrop-blur-xl border-b border-outline-variant transition-colors">
         <div className="max-w-5xl mx-auto flex items-center justify-between h-12">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 hover:opacity-90 transition-opacity"
-          >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white font-bold text-xs shadow-md">
-              A
-            </div>
-            <span className="font-bold tracking-tight text-base text-on-surface">
-              API Sandbox
-            </span>
-          </Link>
+          <Logo href="/" />
 
           <div className="flex items-center gap-4 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
             <Link
@@ -132,9 +123,7 @@ export default function TermsPage() {
       <footer className="w-full border-t border-outline-variant bg-surface-container-lowest/50 py-8 px-6 mt-12 transition-colors">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white font-bold text-[10px]">
-              A
-            </div>
+            <Logo href="/" showName={false} imageClassName="w-5 h-5" />
             <span>© 2026 API Sandbox Links. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-6">

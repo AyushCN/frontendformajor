@@ -185,14 +185,23 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Lazily backfill email from GitHub /user/emails if stored email is empty
-	// (e.g. users who logged in when their GitHub email was private).
-	if user.Email == "" && len(user.GithubToken) > 0 && s.box != nil && s.store != nil && s.cfg != nil && s.cfg.GitHubClientID != "" {
+	// Refresh missing GitHub profile metadata for existing OAuth accounts.
+	if (user.Email == "" || user.AvatarURL == "") && len(user.GithubToken) > 0 && s.box != nil && s.store != nil && s.cfg != nil && s.cfg.GitHubClientID != "" {
 		if tokenBytes, err := s.box.Decrypt(user.GithubToken); err == nil && len(tokenBytes) > 0 {
 			ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-			if profile, err := s.fetchGithubUser(ctx, string(tokenBytes)); err == nil && profile.Email != "" {
-				user.Email = s.truncate(profile.Email, 512)
-				_ = s.store.UpsertUser(user)
+			if profile, err := s.fetchGithubUser(ctx, string(tokenBytes)); err == nil && profile.GithubID == user.GithubID {
+				changed := false
+				if user.Email == "" && profile.Email != "" {
+					user.Email = s.truncate(profile.Email, 512)
+					changed = true
+				}
+				if user.AvatarURL == "" && profile.AvatarURL != "" {
+					user.AvatarURL = s.truncate(profile.AvatarURL, 1024)
+					changed = true
+				}
+				if changed {
+					_ = s.store.UpsertUser(user)
+				}
 			}
 			cancel()
 		}
@@ -497,7 +506,6 @@ func (s *Server) handleDevLogin(w http.ResponseWriter, r *http.Request) {
 		GithubID:    githubID,
 		Username:    uname,
 		Email:       email,
-		AvatarURL:   fmt.Sprintf("https://github.com/%s.png", uname),
 		GithubToken: encToken,
 	}
 	if err := s.store.UpsertUser(&user); err != nil {
