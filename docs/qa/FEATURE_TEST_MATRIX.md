@@ -1,7 +1,10 @@
 # API Sandbox Links — Feature Test Matrix
 
-> **Document Version:** 1.0.0  
-> **Testing Scope:** 4-Dimensional Verification (Normal, Invalid, Boundary, Chaos/Failure) across all 21 Platform Modules  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+> **Document Version:** 1.0.0
+> **Testing Scope:** 4-Dimensional Verification (Normal, Invalid, Boundary, Chaos/Failure) across all 21 Platform Modules
 
 ---
 

@@ -1,5 +1,8 @@
 # REL-09 retention key lifecycle implementation
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 Phase 1B.1-R1C · 22 December 2026
 
 **R1C PASS for the offline scope. R1 PASS WITH CONDITIONS. Overall REL-09 PARTIALLY RESOLVED.**

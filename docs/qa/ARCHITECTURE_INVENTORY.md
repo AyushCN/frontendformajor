@@ -1,9 +1,12 @@
 # API Sandbox Links — Architecture & System Inventory
 
-> **Document Version:** 1.0.0  
-> **Target System:** API Sandbox Links (Go Backend, Next.js 16 Frontend, PostgreSQL, Redis, Docker/Railpack, Traefik, WebSockets)  
-> **Audit Date:** November 2026  
-> **Auditor:** Senior QA Architect & Systems Engineering Team  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+> **Document Version:** 1.0.0
+> **Target System:** API Sandbox Links (Go Backend, Next.js 16 Frontend, PostgreSQL, Redis, Docker/Railpack, Traefik, WebSockets)
+> **Audit Date:** November 2026
+> **Auditor:** Senior QA Architect & Systems Engineering Team
 
 ---
 

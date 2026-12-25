@@ -1,5 +1,8 @@
 # REL-09 R4C — BuildKit process inspection correction
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 **Implementation and offline validation passed. R4 remains open pending R4CV.** Pruning remains unconditionally disabled. Disk-space reclamation is not implemented.
 
 ## 1. Baseline

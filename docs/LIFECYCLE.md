@@ -1,5 +1,8 @@
 # Sandbox Lifecycle Management & Security Specification
 
+> Related reading includes the [documentation index](README.md) and [project guide](PROJECT_GUIDE.md).
+
+
 This document details the complete sandbox lifecycle state machine, idle detection, multi-user activity tracking, hibernation grace periods, bounded operation protection, and data retention rules implemented in **API Sandbox Links**.
 
 ---

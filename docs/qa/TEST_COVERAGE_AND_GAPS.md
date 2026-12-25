@@ -1,8 +1,11 @@
 # Test Coverage, Gap Analysis, and Verification Strategy
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Senior QA Automation Engineer, Senior Go Engineer, Principal Architect  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Senior QA Automation Engineer, Senior Go Engineer, Principal Architect
 
 ---
 

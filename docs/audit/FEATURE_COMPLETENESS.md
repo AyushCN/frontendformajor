@@ -1,8 +1,11 @@
 # Feature Completeness and Verification Matrix
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Principal Software Architect, Senior QA Engineer, Senior Go Engineer  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Principal Software Architect, Senior QA Engineer, Senior Go Engineer
 
 ---
 

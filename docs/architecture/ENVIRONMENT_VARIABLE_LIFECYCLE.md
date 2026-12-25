@@ -1,8 +1,11 @@
 # Environment Variable Lifecycle, Encryption, and Secret Protection Architecture
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Application Security Engineer, Principal Architect, Senior Go Engineer  
+> Related reading includes the [documentation index](../README.md) and [project guide](../PROJECT_GUIDE.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Application Security Engineer, Principal Architect, Senior Go Engineer
 
 ---
 
@@ -20,7 +23,7 @@ The lifecycle of an environment variable in API Sandbox Links traverses seven se
 [ Stage 4: Runtime Injection ]
    └── Decrypted strictly in-memory at container launch -> injected into Docker RunOptions.Env
 [ Stage 5: In-Browser Masking ]
-   └── Monaco Editor and REST API return masked values (sk-proj-••••••••) to prevent shoulder surfing
+   └── workspace editor and REST API return masked values (sk-proj-••••••••) to prevent shoulder surfing
 [ Stage 6: Git Commit Shield ]
    └── SafeCommitAll blocks commits containing .env or raw credential patterns
 [ Stage 7: Teardown & Fork Isolation ]
@@ -68,9 +71,9 @@ The platform includes an automated CLI tool `backend/cmd/rekey/main.go` that saf
 
 ---
 
-## 5. Monaco Editor & Git Commit Protection
+## 5. workspace editor & Git Commit Protection
 
-1. **File Tree Masking:** In the Monaco file tree, protected environment files (`.env`, `.env.local`, `.env.*.local`) are flagged with a lock badge.
+1. **File Tree Masking:** In the workspace file tree, protected environment files (`.env`, `.env.local`, `.env.*.local`) are flagged with a lock badge.
 2. **File Read Masking:** When a developer opens a `.env` file, sensitive values are masked (`KEY=••••••••`) to protect against screen sharing and unauthorized viewing by viewers.
 3. **Pre-Commit Blocking (`SafeCommitAll`):**
    - Attempting to commit any protected environment file triggers HTTP 422 `ViolationProtectedEnvFile`.

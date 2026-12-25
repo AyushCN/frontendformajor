@@ -1,5 +1,8 @@
 # REL-09 R3 implementation report
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 23 December 2026 · API Sandbox Links · Implementation evidence only
 
 ## 1. Executive summary

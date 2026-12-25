@@ -1,5 +1,8 @@
 # Database & Persistence Architecture
 
+> Related reading includes the [documentation index](README.md) and [project guide](PROJECT_GUIDE.md).
+
+
 The platform uses a layered persistence architecture:
 1. **PostgreSQL 16**: Relational storage for users, sandboxes, deployments, sidecar databases, encrypted secrets, and runtime telemetry.
 2. **Redis 7**: Ephemeral hot-state store for idle activity TTLs, live resource snapshot buffers, and transient concurrency locks.
@@ -9,10 +12,10 @@ The platform uses a layered persistence architecture:
 
 ## 1. PostgreSQL Schema & Migrations
 
-PostgreSQL is accessed via GORM in the Go backend. Database migrations are strictly managed through sequential SQL files located in [`backend/migrations/`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/migrations):
+PostgreSQL is accessed via GORM in the Go backend. Database migrations are strictly managed through sequential SQL files located in [`backend/migrations/`](../backend/migrations):
 
 - `0001_init.up.sql`: Initial schema (users, repositories, sandboxes, env vars, databases, deployments, snapshots, audit log).
-- `0002_snapshot_dedup.up.sql`: Unique constraint on `resource_snapshots(sandbox_id, recorded_at)` ensuring idempotent 10s metric flushes.
+- `0002_snapshot_dedup.up.sql`: Unique constraint on `resource_snapshots(sandbox_id, recorded_at)` ensuring idempotent metric flushes.
 - `0003_lifetime_starts_on_activation.up.sql`: Adds `sandboxes.activated_at` to ensure sandbox lifetime begins only when status transitions to `running`.
 - `0004_deployment_telemetry.up.sql`: Adds deployment duration (`build_duration_ms`) and artifact size (`image_size_bytes`) telemetry.
 - `0005_resettable_hibernated_expiration.up.sql`: Adds hibernation timestamp tracking to freeze expiration during dormancy.
@@ -23,6 +26,9 @@ PostgreSQL is accessed via GORM in the Go backend. Database migrations are stric
 - `0010_secure_env_vars.up.sql`: Dedicated `env_vars` table for AES-256-GCM encrypted secrets at rest with `(sandbox_id, key)` unique constraint.
 - `0011_consistent_sandbox_naming.up.sql`: Canonical `name` (display name) and `slug` (URL-safe routing identifier) columns on `sandboxes`.
 - `0012_sandbox_project_association_integrity.up.sql`: Authoritative `project_sandboxes` mapping table with foreign keys ensuring strict 1-to-1 project integrity.
+
+- `0013_user_profile_fields.up.sql` adds user profile fields.
+- `0014_resource_analytics.up.sql` adds nullable measurements, interval durations, rollups, baselines and anomaly history. See [aggregation and retention](analytics/RESOURCE_ANALYTICS_AND_ANOMALY_DETECTION.md).
 
 ### Running Migrations
 
@@ -55,7 +61,7 @@ postgres://user:pass@localhost:5434/sandbox_platform?sslmode=disable
 | `sandbox_databases` | Per-sandbox sidecar DBs | `id uuid pk`, `sandbox_id fk`, `engine` (`postgres\|mysql`), `container_id`, `connection_url bytea` (encrypted) |
 | `sandbox_lifetime_warnings` | Deduplicated alert thresholds | `id uuid pk`, `sandbox_id fk`, `threshold` (`24h\|1h\|5m`), `sent_at`, `unique(sandbox_id, threshold)` |
 | `deployments` | Build history & runtime telemetry | `id uuid pk`, `sandbox_id fk`, `trigger`, `status`, `log_excerpt`, `build_duration_ms`, `image_size_bytes`, `requested_runtime`, `resolved_runtime`, `runtime_artifact_id`, `provisioning_status`, `build_failure_reason` |
-| `resource_snapshots` | 10s container metric samples | `id bigint pk`, `sandbox_id fk`, `cpu_percent`, `memory_used_bytes`, `recorded_at`, `unique(sandbox_id, recorded_at)` |
+| `resource_snapshots` | Container samples every 30s by default | `id bigint pk`, `sandbox_id fk`, `cpu_percent`, `memory_used_bytes`, `recorded_at`, `unique(sandbox_id, recorded_at)` |
 | `file_edits` | In-browser IDE change audits | `id uuid pk`, `sandbox_id fk`, `file_path`, `edited_by fk`, `edited_at`, `pushed_to_github` |
 
 ### Runtime Telemetry Columns (`deployments`)
@@ -74,7 +80,7 @@ Migration `0008` adds five key columns to ensure complete observability of runti
 > PostgreSQL is the **authoritative system of record** for all runtime resolution and build state. While Redis is used for transient locks and single-flight coordination, runtime availability and build telemetry are always durably persisted in Postgres.
 
 ### GORM Table-Name Mappings
-GORM pluralizes Go structs unless explicitly overridden via `TableName()`. The following mappings are configured in [`backend/internal/db/models.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/db/models.go):
+GORM pluralizes Go structs unless explicitly overridden via `TableName()`. The following mappings are configured in [`backend/internal/db/models.go`](../backend/internal/db/models.go):
 
 | Go Model Struct | Physical Database Table |
 |---|---|
@@ -110,7 +116,7 @@ Redis operates strictly as an ephemeral cache and signaling bus; no permanent da
 | Key Pattern | Data Type | TTL | Purpose |
 |---|---|---|---|
 | `lr:<sandbox_id>` | String timestamp | `idle_timeout_seconds` (default 900s) | Refreshed on every HTTP request by the Gateway `:8090`. Expiration triggers the idle reaper to hibernate the container. |
-| `stats:latest:<sandbox_id>` | JSON object | `10s` | Buffer written by the real-time `docker stats` collector. Flushed to Postgres `resource_snapshots` every 10s by `StatsFlushWorker`. |
+| `stats:latest:<sandbox_id>` | JSON object | `10s` | Buffer written by the real-time `docker stats` collector. By default, `StatsFlushWorker` persists a snapshot to PostgreSQL every 30 seconds. |
 
 ---
 

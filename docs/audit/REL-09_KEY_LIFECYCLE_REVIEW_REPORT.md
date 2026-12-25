@@ -1,5 +1,8 @@
 # REL-09 independent key lifecycle review
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 Phase 1B.1-R1CV · 22 December 2026
 
 ## 1. Executive verdict

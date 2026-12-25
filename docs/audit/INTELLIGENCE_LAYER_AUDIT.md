@@ -1,8 +1,11 @@
 # Intelligence Layer Architecture, Heuristics, and AI Integration Audit
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Senior AI/Intelligence Engineer, Senior Go Engineer, Principal Architect  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Senior AI/Intelligence Engineer, Senior Go Engineer, Principal Architect
 
 ---
 

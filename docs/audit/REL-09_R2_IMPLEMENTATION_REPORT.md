@@ -1,5 +1,8 @@
 # REL-09 R2 restore metadata and source provenance
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 ## 1. Executive summary
 
 **R2 PASS for authenticated original v1 bundles under the stated prerequisites**. The restore helper requires an external approval plan, the escrowed generation key, a signed original bundle and a matching PostgreSQL 16 target. Legacy URL-only jobs must migrate before use. This report concerns R2 only.

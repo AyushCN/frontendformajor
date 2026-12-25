@@ -1,7 +1,10 @@
 # API Sandbox Links — Performance, Concurrency & Scalability Test Plan
 
-> **Document Version:** 1.0.0  
-> **Testing Scope:** Throughput, Latency, Concurrency Limits, Gateway Overhead & Resource Saturation  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+> **Document Version:** 1.0.0
+> **Testing Scope:** Throughput, Latency, Concurrency Limits, Gateway Overhead & Resource Saturation
 
 ---
 

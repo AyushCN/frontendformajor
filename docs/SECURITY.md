@@ -1,5 +1,8 @@
 # Security Architecture & Threat Model
 
+> Related reading includes the [documentation index](README.md) and [project guide](PROJECT_GUIDE.md).
+
+
 This document outlines the security controls, boundary guarantees, isolation mechanisms, and threat mitigation models implemented across **API Sandbox Links**.
 
 ---
@@ -17,7 +20,7 @@ API Sandbox Links is engineered to safely run untrusted and semi-trusted third-p
 ## 2. Active Security Controls
 
 ### 2.1 Container Sandboxing & Hardening
-Every sandbox container is deployed with strict containment policies defined in [`backend/internal/orchestrator/lifecycle.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/lifecycle.go):
+Every sandbox container is deployed with strict containment policies defined in [`backend/internal/orchestrator/lifecycle.go`](../backend/internal/orchestrator/lifecycle.go):
 
 | Control | Implementation | Security Purpose |
 |---|---|---|
@@ -56,7 +59,7 @@ Every sandbox container is deployed with strict containment policies defined in 
 - **Strict Project Scoping**: Sandboxes are isolated by project boundaries via `filterSandboxesForProject()`. Custom workspaces only display environments explicitly associated with that project.
 - **Collaborator Role Matrix**:
   - `OWNER`: Full administrative authority (manage members, rename project, delete project).
-  - `EDITOR`: Deploy sandboxes, edit code in Monaco IDE, save-redeploy, and push Git branches.
+  - `EDITOR`: Deploy sandboxes, edit code in workspace editor, save-redeploy, and push Git branches.
   - `VIEWER`: Read-only access to preview URLs, application stdout logs, and metrics.
 - **Copy-on-Write (CoW) Forking**: When an `EDITOR` modifies a shared sandbox, the platform creates an independent copy-on-write fork — the original shared environment is never modified.
 

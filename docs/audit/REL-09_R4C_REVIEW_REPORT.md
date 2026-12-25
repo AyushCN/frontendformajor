@@ -1,5 +1,8 @@
 # REL-09 R4CV — Independent process inspection verification
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 **Disposition — PARTIALLY RESOLVED.** R4V-F02 is resolved. R4V-F01's missing PID and parser defects are corrected at the source and CLI boundaries. **Live Linux Docker engine compatibility is UNVERIFIED.** No running disposable target could be established. Essential end-to-end evidence remains outstanding. No destructive path was found. Keep R4 open and defer R5.
 
 ## 1. Repository identity

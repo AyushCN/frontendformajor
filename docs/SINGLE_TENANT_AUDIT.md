@@ -1,8 +1,11 @@
 # Stage 1: Single-Tenant Production Completion — Repository Audit Report
 
-**Target Repository:** `AyushCN/frontendformajor`  
-**Active Branch:** `frontend`  
-**Deployment Model:** Single-Tenant Production Ready  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](PROJECT_GUIDE.md) and [documentation index](README.md).
+
+
+**Target Repository:** `AyushCN/frontendformajor`
+**Active Branch:** `frontend`
+**Deployment Model:** Single-Tenant Production Ready
 **Date:** November 17, 2026
 
 ---
@@ -19,8 +22,8 @@ Incremental modifications have already decommissioned client-side JSON stores an
 
 ### A. Authentication & Identity Management
 - **Confirmed Defect / Risk:**
-  - `config.Load()` still defaults `DevAuth = (os.Getenv("GITHUB_CLIENT_ID") == "")` ([config.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/config/config.go#L138)). In production, missing OAuth credentials must immediately fail startup with a hard configuration error instead of silently enabling dev auth.
-  - Development login route (`/api/auth/dev-login`) remains exposed in router ([router.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/router.go#L217)).
+  - `config.Load()` still defaults `DevAuth = (os.Getenv("GITHUB_CLIENT_ID") == "")` ([config.go](../backend/internal/config/config.go#L138)). In production, missing OAuth credentials must immediately fail startup with a hard configuration error instead of silently enabling dev auth.
+  - Development login route (`/api/auth/dev-login`) remains exposed in router ([router.go](../backend/internal/api/router.go#L217)).
 - **Identity Contract:**
   - `/api/me` returns `{ id, github_id, username, email, avatar_url, dev }`, but session expiration and active token revocation mechanisms are not validated against server-side session blacklists or expiration timestamps.
 - **Required Action:**
@@ -37,7 +40,7 @@ Incremental modifications have already decommissioned client-side JSON stores an
   - Default project uniqueness is verified per user. However, a database-level unique constraint (`UNIQUE(user_id) WHERE is_default = TRUE`) must be strictly guaranteed to prevent race conditions during concurrent user provisioning.
 - **Critical Missing Functionality — Editor Copy-on-Write:**
   - **Requirement:** *Do not allow an Editor to modify the original shared sandbox. Implement backend-enforced copy-on-write. The original sandbox must remain unchanged. A fork must be created and associated with the editor before modifications are allowed.*
-  - **Current Behavior:** In [sandboxes.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/sandboxes.go#L69-L72), [files.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/files.go#L240), and [actions.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/actions.go#L30), an Editor can directly edit files, trigger redeploys, or commit changes to the original sandbox.
+  - **Current Behavior:** In [sandboxes.go](../backend/internal/api/sandboxes.go#L69-L72), [files.go](../backend/internal/api/files.go#L240), and [actions.go](../backend/internal/api/actions.go#L30), an Editor can directly edit files, trigger redeploys, or commit changes to the original sandbox.
   - **Fix Required:** Backend interception on mutating endpoints (`PUT /file`, `POST /commit`, `POST /deploy`, `POST /branch`, `POST /operations/start`). If the caller is an `EDITOR` (and not the direct `OWNER`), the backend must automatically fork the sandbox into an editor-owned child sandbox within the project, apply the modifications to the child, and return the child sandbox ID, preserving the original parent sandbox intact.
 
 ---
@@ -46,7 +49,7 @@ Incremental modifications have already decommissioned client-side JSON stores an
 - **State Machine Integrity:**
   - States: `QUEUED` -> `BUILDING` -> `RUNNING` <-> `HIBERNATED` -> `EXPIRED` / `DELETED`.
 - **Version Fencing & Stale Background Workers:**
-  - Fencing token `lifecycle_version` exists on `sandboxes`. However, `expiry_reaper.go` previously marked the sandbox as expired in PostgreSQL *before* tearing down runtime containers ([expiry_reaper.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/reaper/expiry_reaper.go#L59-L76)).
+  - Fencing token `lifecycle_version` exists on `sandboxes`. However, `expiry_reaper.go` previously marked the sandbox as expired in PostgreSQL *before* tearing down runtime containers ([expiry_reaper.go](../backend/internal/reaper/expiry_reaper.go#L59-L76)).
   - **Requirement 8 Violation:** *Do not mark a sandbox as cleaned until runtime cleanup is confirmed.*
   - If `orch.TeardownSandbox` encounters a daemon error or timeout, the database would declare the sandbox expired while containers remain orphaned on the host.
 - **Recovery Mechanisms Required:**
@@ -59,7 +62,7 @@ Incremental modifications have already decommissioned client-side JSON stores an
 
 ### D. Runtime Security & Container Isolation
 - **Resource Constraints:**
-  - CPU (750m), Memory (512MB, swap disabled), PIDs (256) enforced via [lifecycle.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/lifecycle.go#L84-L100).
+  - CPU (750m), Memory (512MB, swap disabled), PIDs (256) enforced via [lifecycle.go](../backend/internal/orchestrator/lifecycle.go#L84-L100).
 - **Capabilities & Privileges:**
   - `CapDrop: ALL`, `CapAdd: NET_BIND_SERVICE`, `no-new-privileges: true`.
   - Sidecars drop `ALL` except `CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID`.
@@ -86,7 +89,7 @@ Incremental modifications have already decommissioned client-side JSON stores an
 - **Configuration Validation:**
   - Production mode (`ENV=production` or `NODE_ENV=production`) must strictly reject unconfigured OAuth or secrets.
 - **CI Triggers:**
-  - [.github/workflows/ci.yml](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/.github/workflows/ci.yml#L5) currently triggers only on `main`, `master`, `production`.
+  - [.github/workflows/ci.yml](../.github/workflows/ci.yml#L5) currently triggers only on `main`, `master`, `production`.
   - Must add active development branch `frontend` and PRs.
   - Must add frontend typecheck (`tsc`), linting, and race detector runs (`go test -race`).
 
@@ -96,13 +99,13 @@ Incremental modifications have already decommissioned client-side JSON stores an
 
 | Finding ID | Severity | Category | Affected Files | Description | Fix Dependency |
 |---|---|---|---|---|---|
-| **D-01** | **Critical** | Collaboration | [sandboxes.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/sandboxes.go), [files.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/files.go) | Editors can directly modify shared sandboxes; copy-on-write is not enforced. | Stage 3 (RBAC & Forking) |
-| **D-02** | **Critical** | Lifecycle | [expiry_reaper.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/reaper/expiry_reaper.go), [queries.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/db/queries.go) | Database marks sandbox expired before runtime teardown confirms container cleanup. | Stage 4 (Lifecycle Fencing) |
-| **D-03** | **High** | Auth / Config | [config.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/config/config.go), [auth.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/auth.go) | Missing OAuth config enables DevAuth fallback instead of halting startup in production. | Stage 2 (Auth Hardening) |
-| **D-04** | **High** | Lifecycle / Cleanup | [lifecycle.go](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/lifecycle.go) | No reconciliation for orphan containers or stale `BUILDING` states on worker crash. | Stage 4 (Orchestrator) |
-| **D-05** | **Medium** | Database Integrity | [0006_projects_collaboration.up.sql](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/migrations/0006_projects_collaboration.up.sql) | Need partial unique index for user default projects to prevent multiple default projects under race conditions. | Stage 3 (DB Migration) |
-| **D-06** | **Medium** | Frontend Contract | [api/](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/frontend/app/api), [lib/](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/frontend/lib) | Frontend routes catch errors and return fallback empty structures instead of propagating backend status. | Stage 6 (Typed API Client) |
-| **D-07** | **Medium** | CI / Release Gates | [.github/workflows/ci.yml](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/.github/workflows/ci.yml) | Branch `frontend` is not included in CI triggers; race tests and frontend builds are omitted in CI. | Stage 8 (CI Pipeline) |
+| **D-01** | **Critical** | Collaboration | [sandboxes.go](../backend/internal/api/sandboxes.go), [files.go](../backend/internal/api/files.go) | Editors can directly modify shared sandboxes; copy-on-write is not enforced. | Stage 3 (RBAC & Forking) |
+| **D-02** | **Critical** | Lifecycle | [expiry_reaper.go](../backend/internal/reaper/expiry_reaper.go), [queries.go](../backend/internal/db/queries.go) | Database marks sandbox expired before runtime teardown confirms container cleanup. | Stage 4 (Lifecycle Fencing) |
+| **D-03** | **High** | Auth / Config | [config.go](../backend/internal/config/config.go), [auth.go](../backend/internal/api/auth.go) | Missing OAuth config enables DevAuth fallback instead of halting startup in production. | Stage 2 (Auth Hardening) |
+| **D-04** | **High** | Lifecycle / Cleanup | [lifecycle.go](../backend/internal/orchestrator/lifecycle.go) | No reconciliation for orphan containers or stale `BUILDING` states on worker crash. | Stage 4 (Orchestrator) |
+| **D-05** | **Medium** | Database Integrity | [0006_projects_collaboration.up.sql](../backend/migrations/0006_projects_collaboration.up.sql) | Need partial unique index for user default projects to prevent multiple default projects under race conditions. | Stage 3 (DB Migration) |
+| **D-06** | **Medium** | Frontend Contract | [api/](../frontend/app/api), [lib/](../frontend/lib) | Frontend routes catch errors and return fallback empty structures instead of propagating backend status. | Stage 6 (Typed API Client) |
+| **D-07** | **Medium** | CI / Release Gates | [.github/workflows/ci.yml](../.github/workflows/ci.yml) | Branch `frontend` is not included in CI triggers; race tests and frontend builds are omitted in CI. | Stage 8 (CI Pipeline) |
 
 ---
 

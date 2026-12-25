@@ -1,5 +1,8 @@
 # API Sandbox Links — Audit remediation plan
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 **Phase 1A · 22 December 2026**
 
 **Base** `e4bf9e5198c2a78addb1b7767f9aa8fae7fe81b5`

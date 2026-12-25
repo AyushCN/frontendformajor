@@ -1,8 +1,11 @@
 # API Sandbox Links - Comprehensive QA and Release Validation Report
 
-**Date of Execution:** 2026-11-14  
-**Assessed Target:** `api-sandbox-links` (Branch: `frontend`, HEAD based on `f563cf4`)  
-**Auditor:** Automated Engineering QA Suite & Architecture Verifier  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](docs/PROJECT_GUIDE.md) and [documentation index](docs/README.md).
+
+
+**Date of Execution:** 2026-11-14
+**Assessed Target:** `api-sandbox-links` (Branch: `frontend`, HEAD based on `f563cf4`)
+**Auditor:** Automated Engineering QA Suite & Architecture Verifier
 **Release Readiness Verdict:** **CONDITIONAL APPROVAL (Staged Release)**
 
 ---

@@ -1,5 +1,8 @@
 # REL-09 independent implementation review
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 **Phase 1B.1-R · 22 December 2026 · OPEN**
 
 **Original finding (Medium)** — Backup and maintenance scripts disagree with production service names.

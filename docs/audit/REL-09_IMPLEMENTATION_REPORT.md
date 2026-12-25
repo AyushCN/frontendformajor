@@ -1,5 +1,8 @@
 # REL-09 implementation report
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 **Phase 1B.1 · 22 December 2026 · Medium · RESOLVED for the authorized database backup and restore scope**
 
 **Original finding** — Backup and maintenance scripts disagree with production service names.

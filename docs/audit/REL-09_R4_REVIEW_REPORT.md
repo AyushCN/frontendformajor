@@ -1,5 +1,8 @@
 # REL-09 R4V independent BuildKit maintenance review
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 ## 1. Executive verdict
 
 **PARTIALLY RESOLVED.** The old fixed-name lookup and host-wide cleanup are gone. Discovery identified the expected deployment in controlled tests. The process inspection command omits the PID column required by the examined Linux Docker engine. That breaks the documented successful dry run even for an otherwise valid deployment. A second parser defect can report success for an empty process sample. Neither enables pruning. Keep R4 open for a focused correction.

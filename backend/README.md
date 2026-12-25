@@ -1,6 +1,9 @@
 # Backend: Control Plane & Gateway Proxy
 
-[![Go Version](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=flat&logo=go)](https://golang.org)
+> Related reading includes the [documentation index](../docs/README.md) and [project guide](../docs/PROJECT_GUIDE.md).
+
+
+[![Go Version](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat&logo=go)](https://golang.org)
 [![Docker SDK](https://img.shields.io/badge/Docker-Engine%20SDK-2496ED?style=flat&logo=docker)](https://pkg.go.dev/github.com/docker/docker/client)
 [![BuildKit](https://img.shields.io/badge/BuildKit-Rootless%20TCP-FF416C?style=flat)](https://github.com/moby/buildkit)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?style=flat&logo=postgresql)](https://www.postgresql.org)
@@ -13,7 +16,7 @@ The backend service is a compiled Go binary providing both the **REST and WebSoc
 ## Key Responsibilities
 
 * 🏛️ **Two Independent Listeners**:
-  * **`:8080` (Control Plane)**: Authenticated chi router servicing `/api/sandboxes`, `/api/health`, Monaco IDE file operations, Git commits, and live WebSocket telemetry.
+  * **`:8080` (Control Plane)**: Authenticated chi router servicing `/api/sandboxes`, `/api/health`, workspace editor file operations, Git commits, and live WebSocket telemetry.
   * **`:8090` (Gateway Proxy)**: Low-latency HTTP reverse proxy resolving `*.sandbox.localhost` subdomains, waking hibernated containers, and forwarding traffic.
 * 🧠 **Deterministic Runtime Resolution & Availability**:
   * Resolves exact canonical versions (Python 3.11.9, Node 22.14.0, Go 1.24.0, Java 21.0.2) across an 8-tier precedence hierarchy.

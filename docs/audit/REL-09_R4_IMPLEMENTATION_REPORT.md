@@ -1,5 +1,8 @@
 # REL-09 R4 BuildKit maintenance implementation
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 ## 1. Executive summary
 
 **PASS WITH CONDITIONS for discovery and safe refusal.** The maintenance entry point now inspects one explicitly selected local Compose deployment. No cleanup is enabled. No existing mechanism can exclude new builds during pruning, so R4-03 requires refusal. Disk usage can continue growing. Independent verification is pending.

@@ -1,8 +1,11 @@
 # Dead Code, Deprecated Modules, and Dependency Audit
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Senior Go Engineer, Senior Next.js Engineer, Principal Architect  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Senior Go Engineer, Senior Next.js Engineer, Principal Architect
 
 ---
 

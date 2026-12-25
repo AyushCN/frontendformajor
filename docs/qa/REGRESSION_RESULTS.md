@@ -1,8 +1,11 @@
 # End-to-End Regression Test Results & User Journey Verification
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Principal Software Architect, Senior QA Engineer, Application Security Engineer  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Principal Software Architect, Senior QA Engineer, Application Security Engineer
 
 ---
 

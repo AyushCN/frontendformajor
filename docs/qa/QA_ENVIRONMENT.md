@@ -1,7 +1,10 @@
 # API Sandbox Links — Isolated QA Environment Specification
 
-> **Document Version:** 1.0.0  
-> **Purpose:** Repeatable, isolated testing infrastructure preventing collision with production or development data.  
+> Use the [QA Compose file](../../docker-compose.qa.yml) to identify service names and published ports. The [CI workflow](../../.github/workflows/ci.yml) lists the smoke-test prerequisites.
+
+
+> **Document Version:** 1.0.0
+> **Purpose:** Repeatable, isolated testing infrastructure preventing collision with production or development data.
 
 ---
 

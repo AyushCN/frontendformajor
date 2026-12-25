@@ -1,8 +1,11 @@
 # Security, Multi-Tenant Isolation, and Threat Model Audit
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Application Security Engineer, Principal Architect, Senior DevOps Engineer  
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Application Security Engineer, Principal Architect, Senior DevOps Engineer
 
 ---
 

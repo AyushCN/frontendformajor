@@ -1,11 +1,13 @@
 # API Sandbox Links
 
+> Related reading includes the [documentation index](docs/README.md) and [project guide](docs/PROJECT_GUIDE.md).
+
+
 [![CI](https://github.com/AyushCN/frontendformajor/actions/workflows/ci.yml/badge.svg?branch=intelligence)](https://github.com/AyushCN/frontendformajor/actions/workflows/ci.yml)
-[![Go Version](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=flat&logo=go)](https://golang.org)
+[![Go Version](https://img.shields.io/badge/Go-1.26-00ADD8?style=flat&logo=go)](https://golang.org)
 [![Next.js](https://img.shields.io/badge/Next.js-16.2-black?style=flat&logo=next.js)](https://nextjs.org)
 [![Docker](https://img.shields.io/badge/Docker-28%2B-2496ED?style=flat&logo=docker)](https://www.docker.com)
 [![Builder](https://img.shields.io/badge/Builder-Railpack%20%2B%20BuildKit-FF416C?style=flat)](https://railpack.com)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 > The operating system for modern ephemeral cloud environments. Turn any GitHub repository into an isolated, time-limited, live-previewable developer sandbox in seconds.
 
@@ -17,9 +19,9 @@
 
 * 🔐 **Pre-Commit Secret Scanner & Git Shield**: In-memory `ValidatePreCommit` scanning across modified and newly created untracked files before staging (`SafeCommitAll`). Blocks raw credentials (AWS, GitHub, Slack, SSH private keys) and protected `.env` files with one-click untracking and `.gitignore` insertion.
 * 🛡️ **Authoritative Project Association & Transfer Integrity**: Database migration `0012` enforces strict 1-to-1 project mappings via atomic `CreateSandboxWithProject`. Eliminates cross-tenant misattribution and N+1 query bottlenecks via batch lookups.
-* 🔑 **Encrypted Environment Variable Onboarding**: First-run onboarding wizard popup detects missing environment requirements from templates (`.env.example`, `.env.sample`, `.env.defaults`) and source code (`process.env`, `os.Getenv`). Supports `.env` file upload (`MERGE` vs `REPLACE`), manual key-value editing, AES-256-GCM encryption at rest, and Monaco file tree masking.
+* 🔑 **Encrypted Environment Variable Onboarding**: First-run onboarding wizard popup detects missing environment requirements from templates (`.env.example`, `.env.sample`, `.env.defaults`) and source code (`process.env`, `os.Getenv`). Supports `.env` file upload (`MERGE` vs `REPLACE`), manual key-value editing, AES-256-GCM encryption at rest, and workspace file tree masking.
 * 🏷️ **Consistent Sandbox Naming & Subdomain Routing**: Canonical display name (`name`), URL-safe slug (`slug`), and immutable sandbox ID (`id`) reflected consistently across dashboards, headers, Docker container metadata, Traefik routes, and preview URLs (`<slug>.127.0.0.1.nip.io`).
-* 📐 **Full-Width Studio Viewport Layout**: Standardized container sizing across Monaco Code Workspace, Logs, Collaborators, Team Activity, and Settings panels (`calc(100vh - 260px)`) with responsive multi-column layouts.
+* 📐 **Full-Width Studio Viewport Layout**: Standardized container sizing across workspace editor, Logs, Collaborators, Team Activity, and Settings panels (`calc(100vh - 260px)`) with responsive multi-column layouts.
 * 🧠 **Deterministic Runtime Resolution & Availability**: Resolves exact runtime versions (Python 3.11.9, Node 22.14.0, Go 1.24.x $\rightarrow$ 1.24.0, Java 21 $\rightarrow$ 21.0.2) across an 8-tier precedence hierarchy. Validates versions against builder compatibility, host OS/architecture (`amd64`, `arm64`), and dependency constraints into 5 discrete states (`VERSION_SUPPORTED`, `VERSION_UNAVAILABLE`, `VERSION_UNSUPPORTED`, `VERSION_INCOMPATIBLE`, `VERSION_PROVISIONING_REQUIRED`) with zero silent version drift.
 * ⚡ **Shared BuildKit Runtime Cache**: 6-factor immutable artifact cache keys (`Language`, `Exact Version`, `OS`, `Architecture`, `DistributionID`, `BuilderVersion`) cached across independent sandboxes. Features thread-safe active build leasing (`AcquireLease`/`ReleaseLease`), LRU eviction preserving in-use artifacts, and byte quotas to eliminate duplicate downloads.
 * 🗃️ **Isolated Package-Manager Caching**: High-performance BuildKit cache mounts (`--mount=type=cache`) for `pip`, `uv`, `npm`, `pnpm`, `yarn`, `go` (build + mod), `maven`, `gradle`, `cargo`, and `ccache` with strict sharing modes (`shared`, `locked`, `private`) and multi-tenant namespace isolation.
@@ -28,7 +30,7 @@
 * 📦 **Zero-Leak Sidecar Databases**: Automatic dependency scanning detects database drivers (`pg`, `mysql2`, `psycopg2`, Prisma, GORM) and provisions isolated PostgreSQL or MySQL containers on per-sandbox bridge networks.
 * ⚡ **Single-Flight Wake-on-Request**: Idle containers automatically hibernate after inactivity. Inbound HTTP gateway requests (`:8090`) trigger instantaneous single-flight container wakeups with live boot log streaming.
 * 👥 **Project Collaboration & RBAC**: Organize sandboxes into projects. Manage collaborator roles (`OWNER`, `EDITOR`, `VIEWER`) with backend-enforced authorization and **Copy-on-Write** isolation — an Editor never modifies the original shared sandbox.
-* 💻 **In-Browser IDE & Live Telemetry**: Live stdout/stderr logs over WebSockets, xterm terminal console, Monaco code editor with save-redeploy loops, and one-click Git commits pushed to remote branches.
+* 💻 **In-Browser IDE & Live Telemetry**: Live stdout/stderr logs over WebSockets, xterm terminal console, workspace editor with save-redeploy loops, and one-click Git commits pushed to remote branches.
 * 📊 **Authoritative Database Telemetry**: PostgreSQL migration `0008` persists requested runtime, resolved exact version, runtime artifact identity, provisioning status, and structured failure categories.
 
 ---
@@ -63,7 +65,7 @@
 
 | Service | Port | Host Binding | Purpose |
 |---|---|---|---|
-| **Frontend Console** | `3000` | `127.0.0.1` | Next.js 16 App Router UI & Monaco IDE |
+| **Frontend Console** | `3000` | `127.0.0.1` | Next.js 16 App Router UI & workspace editor |
 | **API Control Plane** | `8080` | `127.0.0.1` | REST endpoints & live WebSocket telemetry |
 | **Gateway Proxy** | `8090` | `127.0.0.1` | Reverse proxy with single-flight wake-on-request |
 | **Edge Router (Traefik)** | `80`, `8081` | `0.0.0.0` | `*.sandbox.localhost` edge routing & Traefik dashboard (`:8081`) |
@@ -126,7 +128,7 @@ The runtime resolution and build pipeline guarantees deterministic environments 
 
 ### 1. Prerequisites
 - **Docker Engine** & **Docker Compose v2** installed and running.
-- **Go 1.25+** (tested against Go 1.25 and 1.26).
+- **Go 1.26** (see `backend/go.mod`).
 - **Node.js 20+** (LTS or Node 24).
 - **GitHub OAuth App** with callback URL `http://localhost:8080/api/auth/callback/github` (optional for local dev auth).
 - **Railpack CLI** (optional for local host inspection; production builds execute via BuildKit):
@@ -142,7 +144,7 @@ cd frontendformajor
 git checkout intelligence
 
 # Configure environment variables
-cp .env.example .env
+test -e backend/.env || cp backend/.env.example backend/.env
 # Edit .env if customizing secrets, OAuth, or ports
 
 # Spin up Postgres (5434), Redis (6380), Traefik (80/8081), and BuildKit (1234)
@@ -164,8 +166,8 @@ cd backend
 go run ./cmd/server
 ```
 
-> **Development Mode** (`APP_ENVIRONMENT=development`): DevAuth is enabled by default (`devuser`, ID `1`). GitHub OAuth credentials are optional.  
-> **Production Mode** (`APP_ENVIRONMENT=production`): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_OAUTH_CALLBACK_URL` are required at startup. DevAuth is strictly disabled.
+Development login uses `/api/auth/dev-login` to establish a session when development authentication is enabled. Production requires GitHub OAuth.
+> **Production Mode** (`ENV=production`): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_OAUTH_CALLBACK_URL` are required at startup. DevAuth is strictly disabled.
 
 ### 5. Frontend Application
 ```bash
@@ -204,7 +206,7 @@ api-sandbox-links/
 │   │   ├── proxy/                 # Gateway reverse proxy with single-flight wake logic
 │   │   └── reaper/                # Idle & expiry background workers with retry-on-failure
 │   └── migrations/                # Versioned SQL migrations (0001–0008)
-├── frontend/                      # Next.js 16 (React 19, Tailwind CSS v4, Monaco Editor)
+├── frontend/                      # Next.js 16 (React 19, Tailwind CSS v4, workspace editor)
 │   ├── app/                       # App Router pages (Dashboard, Projects, IDE, Upload)
 │   ├── components/                # UI components, terminal consoles, theme toggle
 │   └── lib/                       # Typed API client, auth state, theme provider
@@ -265,7 +267,8 @@ npm run build
 - ⚡ **[docs/LIFECYCLE.md](docs/LIFECYCLE.md)** — Lifecycle state machine, wake/expiry race fixes, grace periods, and data retention.
 - 👥 **[docs/COLLABORATION.md](docs/COLLABORATION.md)** — Project collaboration, RBAC matrix, and Copy-on-Write isolation.
 - 📡 **[docs/API.md](docs/API.md)** — Complete REST & WebSocket endpoint specifications (env upload, rename, transfer, untrack).
-- 🗄️ **[docs/DATABASE.md](docs/DATABASE.md)** — PostgreSQL schema, migrations (0001–0012), project association integrity, and telemetry.
+- 🗄️ **[docs/DATABASE.md](docs/DATABASE.md)** — PostgreSQL schema, migrations through 0014, project association integrity, and telemetry.
+- **[Resource analytics and anomaly detection](docs/analytics/RESOURCE_ANALYTICS_AND_ANOMALY_DETECTION.md)** — Open **Trends & anomalies** on `/sandboxes` to compare workloads and inspect alerts.
 - 🔒 **[docs/SECURITY.md](docs/SECURITY.md)** — Threat model, capability dropping, runtime isolation, and gVisor sandboxing.
 - 🏛️ **[docs/architecture/CONFIGURATION_MANAGEMENT.md](docs/architecture/CONFIGURATION_MANAGEMENT.md)** — Centralized 12-factor configuration blueprint and parameter matrix.
 - 🔑 **[docs/architecture/ENVIRONMENT_VARIABLE_LIFECYCLE.md](docs/architecture/ENVIRONMENT_VARIABLE_LIFECYCLE.md)** — 7-stage secret lifecycle, AES-256-GCM encryption, and Git commit shielding.
@@ -279,4 +282,4 @@ npm run build
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License — as described by this README.

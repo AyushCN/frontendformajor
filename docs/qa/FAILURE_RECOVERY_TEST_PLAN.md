@@ -1,13 +1,16 @@
 # API Sandbox Links — Failure & Chaos Recovery Test Plan
 
-> **Document Version:** 1.0.0  
-> **Testing Scope:** Fault Injection, Dependency Failure Resilience & Automatic State Recovery  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+> **Document Version:** 1.0.0
+> **Testing Scope:** Fault Injection, Dependency Failure Resilience & Automatic State Recovery
 
 ---
 
 ## 1. Chaos Engineering Objectives
 
-A cloud development platform running ephemeral Docker containers and managing multi-tenant databases will experience unpredictable infrastructure failures in production. 
+A cloud development platform running ephemeral Docker containers and managing multi-tenant databases will experience unpredictable infrastructure failures in production.
 
 This test plan defines structured experiments to verify that:
 1. **PostgreSQL & Redis Failures** do not corrupt sandbox ownership or leave dangling resources.

@@ -1,12 +1,15 @@
 # API Sandbox Links — End-to-End Test Plan
 
-> **Document Version:** 1.0.0  
-> **Target Scope:** Comprehensive Automated & Manual End-to-End Test Specifications  
-> **Severity Levels:**  
-> - **P0 (Critical / Blocker):** Security breach, cross-tenant leak, data loss, isolation escape.  
-> - **P1 (High):** Major functional break, build failure, broken transfer, stuck lifecycle.  
-> - **P2 (Medium):** Recoverable error, incorrect UI state, timing anomaly.  
-> - **P3 (Low):** Visual blemish, minor usability defect.  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+> **Document Version:** 1.0.0
+> **Target Scope:** Comprehensive Automated & Manual End-to-End Test Specifications
+> **Severity Levels:**
+> - **P0 (Critical / Blocker):** Security breach, cross-tenant leak, data loss, isolation escape.
+> - **P1 (High):** Major functional break, build failure, broken transfer, stuck lifecycle.
+> - **P2 (Medium):** Recoverable error, incorrect UI state, timing anomaly.
+> - **P3 (Low):** Visual blemish, minor usability defect.
 
 ---
 

@@ -1,7 +1,10 @@
 # API Sandbox Links — Application Security & Multi-Tenant Test Plan
 
-> **Document Version:** 1.0.0  
-> **Testing Classification:** AppSec, Tenant Boundary Isolation, Container Containment & Secret Protection  
+> Use this plan with the [QA environment](QA_ENVIRONMENT.md) and the [repository test workflow](../../.github/workflows/ci.yml). Record the tested revision and isolate the database, Redis instance and Docker resources for each run.
+
+
+> **Document Version:** 1.0.0
+> **Testing Classification:** AppSec, Tenant Boundary Isolation, Container Containment & Secret Protection
 
 ---
 

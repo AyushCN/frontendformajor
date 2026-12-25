@@ -1,18 +1,21 @@
 # PRD: Safe Evolution of api-sandbox-links — Builder Abstraction, Railpack Migration & Production Readiness
 
-**Status:** Phase 0, Phase 1 & Phase 2 Complete; Ready for Phase 3 (Operational Polish & Runbooks)  
-**Authors:** Senior Engineering  
-**Date:** 2026-11-12  
-**Target Repository:** https://github.com/jevitapearl/api-sandbox-links  
+> Product requirements describe intended behavior. The [project guide](PROJECT_GUIDE.md) describes the implementation.
+
+
+**Status:** Phase 0, Phase 1 & Phase 2 Complete; Ready for Phase 3 (Operational Polish & Runbooks)
+**Authors:** Senior Engineering
+**Date:** 2026-11-12
+**Target Repository:** https://github.com/jevitapearl/api-sandbox-links
 **Related Documents:**
-- [`docs/ARCHITECTURE.md`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docs/ARCHITECTURE.md)
-- [`docs/SETUP.md`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docs/SETUP.md)
-- [`docs/API.md`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docs/API.md)
-- [`docs/DATABASE.md`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docs/DATABASE.md)
-- [`backend/internal/orchestrator/build.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/build.go)
-- [`backend/internal/orchestrator/deploy.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/deploy.go)
-- [`backend/internal/config/config.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/config/config.go)
-- [`backend/internal/proxy/wake_middleware.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/proxy/wake_middleware.go)
+- [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md)
+- [`docs/SETUP.md`](../docs/SETUP.md)
+- [`docs/API.md`](../docs/API.md)
+- [`docs/DATABASE.md`](../docs/DATABASE.md)
+- [`backend/internal/orchestrator/build.go`](../backend/internal/orchestrator/build.go)
+- [`backend/internal/orchestrator/deploy.go`](../backend/internal/orchestrator/deploy.go)
+- [`backend/internal/config/config.go`](../backend/internal/config/config.go)
+- [`backend/internal/proxy/wake_middleware.go`](../backend/internal/proxy/wake_middleware.go)
 
 ---
 
@@ -35,13 +38,13 @@ Despite a robust foundation, several structural and operational liabilities bloc
    Nixpacks is in upstream maintenance mode (last significant release v1.41.0, Oct 2025). Language definitions, package managers, and toolchains are frozen. Railway itself has migrated its production build infrastructure to **Railpack** (BuildKit + Mise). Continuing to depend on Nixpacks exposes the platform to unpatched security CVEs and incompatibility with modern runtimes (Node 22+, Python 3.13+, Go 1.24+, Rust 2024 editions).
 
 2. **Tight Coupling to Nixpacks in the Orchestrator:**
-   The build lifecycle is hardcoded directly inside [`backend/internal/orchestrator/build.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/build.go) and invoked by [`DeploySandbox`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/deploy.go#L99-L215). There is no interface boundary for alternative build engines (Railpack, Dockerfile, Cloud Native Buildpacks), build caching layers, or remote execution workers.
+   The build lifecycle is hardcoded directly inside [`backend/internal/orchestrator/build.go`](../backend/internal/orchestrator/build.go) and invoked by [`DeploySandbox`](../backend/internal/orchestrator/deploy.go#L99-L215). There is no interface boundary for alternative build engines (Railpack, Dockerfile, Cloud Native Buildpacks), build caching layers, or remote execution workers.
 
 3. **Build Attack Surface & Resource Contention:**
    Builds currently run synchronously on the host using `exec.CommandContext` under a local semaphore (`BUILD_CONCURRENCY`, default 2). An unoptimized build consumes host CPU and disk I/O, impacting active sandbox latency. Furthermore, untrusted build hooks execute with host user privileges.
 
 4. **Production Readiness Gaps:**
-   - **Gateway Concurrency & Wake Deduplication:** While [`wake_middleware.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/proxy/wake_middleware.go#L135-L151) implements in-memory channel locking, wake errors fail to propagate to awaiting requests, and request context cancellation during wake is unhandled.
+   - **Gateway Concurrency & Wake Deduplication:** While [`wake_middleware.go`](../backend/internal/proxy/wake_middleware.go#L135-L151) implements in-memory channel locking, wake errors fail to propagate to awaiting requests, and request context cancellation during wake is unhandled.
    - **Redis Persistence:** The dev Redis container lacks Append-Only File (AOF) persistence or host volumes; an unplanned restart wipes all active idle TTL keys, risking premature reaper triggers or stuck state.
    - **Public Edge Routing & TLS:** The system assumes plain HTTP on `sandbox.localhost`. Production deployment demands automated ACME TLS certificate resolution via Let's Encrypt with wildcard DNS.
    - **Operational Supervision:** Lack of standardized systemd service units, structured log export, and health monitoring scripts.
@@ -73,7 +76,7 @@ Despite a robust foundation, several structural and operational liabilities bloc
 - **Multi-Tenant Public SaaS Isolation:** Untrusted public multi-tenancy requires kernel-level VM/sandbox isolation (e.g., gVisor, Firecracker, Kata Containers). This project targets trusted or semi-trusted workloads (interviews, review environments, internal bug repros).
 - **Distributed Scheduler / Kubernetes:** The platform will remain an efficient single-node system. Kubernetes or Nomad operators are explicitly out of scope.
 - **Rewriting Edge Routing:** The custom Go wake gateway (`:8090`) and Traefik file-provider model (`dynamic.yml`) will remain intact; no switch to Traefik Docker labels.
-- **Redesigning Frontend / Core User Experience:** Ephemeral lifetime reap, hibernation, Monaco-based file editor, and WebSocket stats/logs streaming will not change their API contract.
+- **Redesigning Frontend / Core User Experience:** Ephemeral lifetime reap, hibernation, workspace editor, and WebSocket stats/logs streaming will not change their API contract.
 
 ---
 
@@ -214,16 +217,16 @@ flowchart LR
 **Objective:** Refactor existing Nixpacks logic behind the `Builder` interface with zero regression or runtime divergence.
 
 - **Tasks:**
-  1. Define `Builder` and normalized `BuildPlan` in [`backend/internal/orchestrator/builder.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/).
+  1. Define `Builder` and normalized `BuildPlan` in [`backend/internal/orchestrator/builder.go`](../backend/internal/orchestrator/).
   2. Implement `NixpacksBuilder` in `backend/internal/orchestrator/builder_nixpacks.go`, moving `PlanAnalyze`, `BuildImage`, `nixpacksEnv`, and `detectPort`.
-  3. Add `BUILDER` configuration key to [`backend/internal/config/config.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/config/config.go) (default: `"nixpacks"`).
+  3. Add `BUILDER` configuration key to [`backend/internal/config/config.go`](../backend/internal/config/config.go) (default: `"nixpacks"`).
   4. Inject `Builder` into `Orchestrator` and `Deployer`.
   5. Update `DeploySandbox` to record builder identity in the `build_config` JSON column:
      ```json
      {"builder": "nixpacks", "provider": "node", "port": 3000, "start": "npm start"}
      ```
   6. Add unit tests for builder factory, config validation, and Nixpacks plan parsing.
-  7. Update [`docs/ARCHITECTURE.md`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docs/ARCHITECTURE.md) and [`backend/.env.example`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/.env.example).
+  7. Update [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) and `backend/.env.example`.
 - **Exit Criteria:** All unit tests pass; deployment behavior on local dev is 100% bit-for-bit identical.
 
 ---
@@ -237,7 +240,7 @@ flowchart LR
      - Maps Railpack JSON output schema to normalized `BuildPlan`.
      - Handles environment allowlist (`RAILPACK_*`, `PATH`, tool versions).
      - Invokes `railpack build <dir> --name <tag>` with `BUILDKIT_HOST` forwarding.
-  2. Add configuration keys in [`backend/internal/config/config.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/config/config.go):
+  2. Add configuration keys in [`backend/internal/config/config.go`](../backend/internal/config/config.go):
      - `RAILPACK_BIN` (default: `"railpack"`).
      - `BUILDKIT_HOST` (default: `"unix:///var/run/buildkit/buildkitd.sock"`).
   3. Support BuildKit daemon in `docker-compose.dev.yml` as an optional service.
@@ -256,7 +259,7 @@ flowchart LR
 
 - **Tasks:**
   1. **Gateway Single-Flight & Error Propagation:**
-     Refactor [`wake_middleware.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/proxy/wake_middleware.go#L135-L151) using `golang.org/x/sync/singleflight` or dedicated result channels:
+     Refactor [`wake_middleware.go`](../backend/internal/proxy/wake_middleware.go#L135-L151) using `golang.org/x/sync/singleflight` or dedicated result channels:
      - Concurrent requests share a single wake operation.
      - If wake fails, all waiting requests receive HTTP 503 with the specific error cause.
      - Context cancellation of waiting requests does not cancel the background wake for others.
@@ -264,7 +267,7 @@ flowchart LR
      - Enable AOF in Redis: `command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]`.
      - Attach a dedicated Docker volume to prevent data loss across restarts.
   3. **Container Sandbox Hardening Flag (`SANDBOX_HARDENED`):**
-     - Make isolation policy in [`lifecycle.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/lifecycle.go#L80-L98) configurable.
+     - Make isolation policy in [`lifecycle.go`](../backend/internal/orchestrator/lifecycle.go#L80-L98) configurable.
      - Add `--init` (`Init: true` in `HostConfig`) to eliminate zombie processes.
      - Support optional Read-Only Root Filesystem (`ReadonlyRootfs: true`) with `/tmp` and `/run` tmpfs mounts for compatible runtimes.
      - Optional `SANDBOX_RUNTIME` configuration for hosts with `runsc` (gVisor).
@@ -333,7 +336,7 @@ The following environment variables will be added:
 
 ### 6.2 Gateway Wake Single-Flight Contract
 
-The current wake implementation in [`wake_middleware.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/proxy/wake_middleware.go) will be replaced with a single-flight group that stores both completion and error state:
+The current wake implementation in [`wake_middleware.go`](../backend/internal/proxy/wake_middleware.go) will be replaced with a single-flight group that stores both completion and error state:
 
 ```go
 type wakeResult struct {

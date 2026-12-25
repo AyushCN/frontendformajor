@@ -1,5 +1,8 @@
 # Architecture & System Design
 
+> Related reading includes the [documentation index](README.md) and [project guide](PROJECT_GUIDE.md).
+
+
 This document details the architectural principles, container orchestration pipelines, runtime version provisioning, persistent build caching, networking models, and data flows powering **API Sandbox Links**.
 
 ---
@@ -20,11 +23,11 @@ Browser ── :3000 (Next.js Console) ──▶ API :8080 (REST + WebSockets)  
 
 ### Core Services
 
-1. **`backend/` (Go 1.25+ Binary)**: Runs two independent HTTP/TCP listeners:
+1. **`backend/` (Go 1.26 Binary)**: Runs two independent HTTP/TCP listeners:
    - **Port `:8080` (Control Plane)**: REST API and WebSocket streams for log tailing, container metrics, file editor operations, Git push, and deployment orchestration.
    - **Port `:8090` (Gateway Proxy)**: Low-latency reverse proxy that inspects incoming subdomain host headers, wakes hibernated containers on demand, and forwards traffic.
 2. **`frontend/` (Next.js 16 App Router & React 19)**:
-   - Developer console and in-browser IDE with Monaco Editor, Ash Grey terminal consoles, and zero-drift Git management.
+   - Developer console and in-browser IDE with workspace editor, Ash Grey terminal consoles, and zero-drift Git management.
    - Next.js BFF (Backend-For-Frontend) route handlers for Workspace Project scoping and collaborator roles.
 3. **`traefik/dynamic.yml` (Edge Proxy)**:
    - Listens on ports `80` (HTTP) and `443` (TLS wildcard `*.sandbox.localhost`).
@@ -347,12 +350,14 @@ Container (docker stats) ──▶ StatsCollector (1s tick)
                                  ├─▶ Live WebSocket Stream (:8080/stats/ws) ──▶ In-Browser Chart
                                  └─▶ Redis Buffer `stats:latest:<id>` (10s TTL)
                                           │
-                                 Every 10s (StatsFlushWorker)
+                                 Every 30s by default (StatsFlushWorker)
                                           ▼
-                                 Postgres `resource_snapshots`
+                                 Postgres snapshots and 5-minute rollups
                                           │
-                                 Pruned after 7 days (SnapshotReaper)
+                                 Pruned after 7 days by default (SnapshotReaper)
 ```
+
+The [analytics worker](analytics/RESOURCE_ANALYTICS_AND_ANOMALY_DETECTION.md) evaluates recent snapshots and deployment history independently of sandbox operations. The management page reads authorized reports from PostgreSQL.
 
 1. **Normalized CPU Utilization**: Docker's `cpu_usage.total_usage` is a monotonic counter. The backend computes rates between successive ticks (`computeCPUPercent`), ensuring accurate utilization percentages.
 2. **True Memory Usage**: Reclaimable page cache (`inactive_file`) is subtracted from raw memory usage to reflect true application memory pressure.

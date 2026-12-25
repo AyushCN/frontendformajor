@@ -1,5 +1,8 @@
 # REL-09 R3V independent verification
 
+> Historical review. Findings and test results describe the revision examined. For current operation and subsequent reviews, consult the [project guide](../PROJECT_GUIDE.md) and [documentation index](../README.md).
+
+
 23 December 2026 · API Sandbox Links
 
 ## 1. Executive verdict

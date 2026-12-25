@@ -1,8 +1,11 @@
 # Centralized Configuration Management Architecture
 
-**Version:** 2.0.0-production-ready  
-**Date:** November 2026  
-**Auditor / Roles:** Principal Software Architect, DevOps Engineer  
+> Related reading includes the [documentation index](../README.md) and [project guide](../PROJECT_GUIDE.md).
+
+
+**Version:** 2.0.0-production-ready
+**Date:** November 2026
+**Auditor / Roles:** Principal Software Architect, DevOps Engineer
 
 ---
 
