@@ -7,7 +7,6 @@ import Link from "next/link";
 import toast from "react-hot-toast";
 import "xterm/css/xterm.css";
 import {
-  Activity,
   Box,
   Clock,
   ExternalLink,
@@ -49,7 +48,6 @@ import {
 
 import { fetchWithAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
-import TeamCollaborationDashboard from "@/components/TeamCollaborationDashboard";
 import EnvironmentSettings from "@/components/EnvironmentSettings";
 import { useEnvironmentChanges } from "@/hooks/useEnvironmentChanges";
 import ActiveEditors from "@/components/ActiveEditors";
@@ -303,7 +301,7 @@ export default function EnvironmentDetail() {
 
   // Tab control
   const [activeTab, setActiveTab] = useState<
-    "logs" | "workspace" | "collaborators" | "team-activity" | "settings"
+    "logs" | "workspace" | "collaborators" | "settings"
   >("logs");
 
   // File explorer states
@@ -1617,19 +1615,6 @@ export default function EnvironmentDetail() {
             </span>
           </button>
           <button
-            onClick={() => setActiveTab("team-activity")}
-            className={`pb-3 text-sm font-medium transition-all relative ${
-              activeTab === "team-activity"
-                ? "text-primary-fixed border-b-2 border-primary-fixed"
-                : "text-on-surface-variant hover:text-on-surface"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <Activity className="w-4 h-4" />
-              Team Activity
-            </span>
-          </button>
-          <button
             onClick={() => setActiveTab("settings")}
             className={`pb-3 text-sm font-medium transition-all relative ${
               activeTab === "settings"
@@ -2438,16 +2423,6 @@ export default function EnvironmentDetail() {
             mutate={() => mutate(`/api/environments/${id}`)}
             isViewerRole={isViewerRole}
           />
-        )}
-
-        {/* Team Activity View */}
-        {activeTab === "team-activity" && (
-          <div
-            className="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col"
-            style={{ height: "calc(100vh - 260px)", minHeight: "500px" }}
-          >
-            <TeamCollaborationDashboard projectId={env?.projectId} />
-          </div>
         )}
       </div>
       {/* Invite Collaborator Modal */}

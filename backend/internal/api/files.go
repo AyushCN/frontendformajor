@@ -523,3 +523,28 @@ func isBinary(data []byte) bool {
 	}
 	return false
 }
+
+func existingCheckout(base, name string) (*os.Root, error) {
+	if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." || strings.ContainsAny(name, "/\\") {
+		return nil, os.ErrInvalid
+	}
+	parent, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, err
+	}
+	defer parent.Close()
+	before, err := parent.Lstat(name)
+	if err != nil || !before.IsDir() {
+		return nil, os.ErrInvalid
+	}
+	root, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, err
+	}
+	after, err := root.Stat(".")
+	if err != nil || !os.SameFile(before, after) {
+		root.Close()
+		return nil, os.ErrInvalid
+	}
+	return root, nil
+}

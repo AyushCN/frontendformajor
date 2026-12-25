@@ -309,6 +309,7 @@ func (s *Server) Router() http.Handler {
 
 			// Phase F/G: in-browser editor + git push.
 			pr.Get("/{id}/files", s.handleFileTree)
+			pr.Get("/{id}/git/log", s.handleGitMetadata("log"))
 			pr.Get("/{id}/file", s.handleFileContent)
 			pr.Put("/{id}/file", s.handleSaveFile)
 			pr.Post("/{id}/file", s.handleSaveFile)

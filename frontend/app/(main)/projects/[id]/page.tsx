@@ -10,15 +10,10 @@ import {
   Loader2,
   GitBranch,
   Box,
-  XCircle,
   Code,
   ArrowRight,
-  GitMerge,
   Play,
   Database,
-  AlertCircle,
-  CheckCircle2,
-  CircleDot,
   Plus,
   Lock,
   Share2,
@@ -45,7 +40,7 @@ import { InviteCollaboratorModal } from "@/components/editor/InviteCollaboratorM
 
 const fetcher = (url: string) => fetchWithAuth(url);
 
-type Tab = "overview" | "repositories" | "members" | "sandboxes" | "change-requests";
+type Tab = "overview" | "repositories" | "members" | "sandboxes";
 
 // ── Domain types ───────────────────────────────────────────────────────────────
 
@@ -87,14 +82,6 @@ interface Sandbox {
 
 type Environment = Sandbox;
 
-interface ChangeRequest {
-  id: string;
-  title: string;
-  description?: string;
-  status: string;
-  createdAt?: string;
-}
-
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
 const envStatusConfig: Record<string, { color: string; dot: string; label: string }> = {
@@ -125,25 +112,6 @@ function RoleBadge({ role }: { role: string }) {
   const cfg = roleConfig[role] ?? roleConfig.VIEWER;
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase border ${cfg.color}`}>
-      {cfg.label}
-    </span>
-  );
-}
-
-const crStatusConfig: Record<string, { color: string; icon: React.ElementType; label: string }> = {
-  OPEN:       { color: "text-blue-400 bg-blue-400/10 border-blue-400/20",       icon: CircleDot,     label: "Open"       },
-  APPROVED:   { color: "text-emerald-400 bg-emerald-400/10 border-emerald-400/20", icon: CheckCircle2, label: "Approved"   },
-  MERGED:     { color: "text-purple-400 bg-purple-400/10 border-purple-400/20", icon: GitMerge,      label: "Merged"     },
-  CONFLICTED: { color: "text-red-400 bg-red-400/10 border-red-400/20",          icon: AlertCircle,   label: "Conflicted" },
-  REJECTED:   { color: "text-gray-400 bg-gray-400/10 border-gray-400/20",       icon: XCircle,       label: "Rejected"   },
-};
-
-function CRStatusBadge({ status }: { status: string }) {
-  const cfg = crStatusConfig[status] ?? crStatusConfig.OPEN;
-  const Icon = cfg.icon;
-  return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase border ${cfg.color}`}>
-      <Icon className="w-3 h-3" />
       {cfg.label}
     </span>
   );
@@ -192,7 +160,6 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ id: s
   const { data: members, mutate: mutateMembers } = useSWR<ProjectMember[]>(`/api/projects/${id}/members`, fetcher, { refreshInterval: 10000 });
   const { data: currentUser } = useSWR<{ id?: string; username?: string; email?: string }>("/api/me", fetcher);
   const { data: repositories, mutate: mutateRepositories } = useSWR<ProjectRepository[]>(`/api/projects/${id}/repositories`, fetcher);
-  const { data: changeRequests } = useSWR<ChangeRequest[]>(`/api/projects/${id}/change-requests`, fetcher, { refreshInterval: 5000 });
   const { data: sandboxesRaw } = useSWR<any>(`/api/environments?projectId=${id}`, fetcher, { refreshInterval: 3000 });
   const sandboxes: Environment[] = (Array.isArray(sandboxesRaw)
     ? sandboxesRaw
@@ -213,7 +180,6 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ id: s
     );
   }
 
-  const openCRs = Array.isArray(changeRequests) ? changeRequests.filter((cr: ChangeRequest) => cr.status === "OPEN").length : 0;
 
   const isDefaultProject = id === "default-project" || (project as any)?.isDefault === true;
   const isOwner = isDefaultProject || Boolean(
@@ -235,7 +201,6 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ id: s
     { id: "repositories",    label: "Repositories",    icon: Database,  count: Array.isArray(repositories) ? repositories.length : undefined },
     { id: "members",         label: "Members",         icon: Users,     count: Array.isArray(members) ? members.length : undefined },
     { id: "sandboxes",       label: "Sandboxes",       icon: Box,       count: Array.isArray(sandboxes) ? sandboxes.length : undefined },
-    { id: "change-requests", label: "Change Requests", icon: GitMerge,  count: openCRs || undefined },
   ];
 
   const tabs = isDefaultProject ? allTabs.filter(t => t.id !== "members") : allTabs;
@@ -326,7 +291,7 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ id: s
 
       {/* Tab Content */}
       <motion.div key={activeTab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-        {activeTab === "overview"        && <OverviewTab project={project} members={members} repositories={repositories} sandboxes={sandboxes} openCRs={openCRs} />}
+        {activeTab === "overview"        && <OverviewTab project={project} members={members} repositories={repositories} sandboxes={sandboxes} />}
         {activeTab === "repositories"    && <RepositoriesTab repositories={repositories} projectId={id} mutateRepositories={mutateRepositories} />}
         {activeTab === "members"         && (
           <MembersTab
@@ -340,7 +305,6 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ id: s
           />
         )}
         {activeTab === "sandboxes"       && <SandboxesTab sandboxes={sandboxes} projectId={id} />}
-        {activeTab === "change-requests" && <ChangeRequestsTab changeRequests={changeRequests} />}
       </motion.div>
     </div>
   );
@@ -348,24 +312,22 @@ export default function ProjectDetailsPage({ params }: { params: Promise<{ id: s
 
 // ── Overview Tab ───────────────────────────────────────────────────────────────
 
-function OverviewTab({ project, members, repositories, sandboxes, openCRs }: {
+function OverviewTab({ project, members, repositories, sandboxes }: {
   project: Project;
   members?: ProjectMember[];
   repositories?: ProjectRepository[];
   sandboxes?: Environment[];
-  openCRs: number;
 }) {
   const stats = [
     { label: "Repositories",    value: Array.isArray(repositories) ? repositories.length : "–", icon: Database },
     { label: "Members",         value: Array.isArray(members) ? members.length : "–",            icon: Users    },
     { label: "Sandboxes",       value: Array.isArray(sandboxes) ? sandboxes.length : "–",        icon: Box      },
-    { label: "Open Change Reqs",value: openCRs,                                                  icon: GitMerge },
   ];
 
   return (
     <div className="space-y-6">
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {stats.map((s, i) => {
           const Icon = s.icon;
           return (
@@ -1379,39 +1341,6 @@ function SandboxesTab({ sandboxes, projectId }: { sandboxes?: Environment[]; pro
               </div>
             </div>
           </Link>
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
-// ── Change Requests Tab ────────────────────────────────────────────────────────
-
-function ChangeRequestsTab({ changeRequests }: { changeRequests?: ChangeRequest[] }) {
-  if (!Array.isArray(changeRequests)) return <LoadingPlaceholder />;
-  if (changeRequests.length === 0) return <EmptyState icon={GitMerge} title="No change requests" description="Change requests appear here when editors submit their work for review." />;
-
-  return (
-    <div className="space-y-3">
-      {changeRequests.map((cr: ChangeRequest, idx: number) => (
-        <motion.div key={cr.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.04 }}
-          className="bg-surface-container-lowest border border-outline-variant rounded-xl p-5"
-        >
-          <div className="flex items-start gap-4">
-            <div className="w-10 h-10 rounded-lg bg-primary-fixed/10 border border-primary-fixed/20 flex items-center justify-center shrink-0">
-              <GitMerge className="w-5 h-5 text-primary-fixed" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <p className="font-semibold text-on-surface">{cr.title}</p>
-                <CRStatusBadge status={cr.status} />
-              </div>
-              {cr.description && <p className="text-sm text-on-surface-variant mb-2">{cr.description}</p>}
-              <p className="text-xs text-on-surface-variant">
-                {cr.createdAt ? formatDistanceToNow(new Date(cr.createdAt), { addSuffix: true }) : ""}
-              </p>
-            </div>
-          </div>
         </motion.div>
       ))}
     </div>

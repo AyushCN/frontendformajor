@@ -418,7 +418,7 @@ function relativeTime(iso: string): string {
 }
 
 export function CommitHistoryPanel({ envId }: { envId: string }) {
-  const { data, error, isLoading, mutate } = useSWR<{ commits: CommitEntry[] }>(
+  const { data, error, isLoading, mutate } = useSWR<{ commits: CommitEntry[]; shallow?: boolean }>(
     `/api/environments/${envId}/git/log`,
     fetchWithAuth,
     { refreshInterval: 15000 }
@@ -443,7 +443,13 @@ export function CommitHistoryPanel({ envId }: { envId: string }) {
       )}
 
       {error && (
-        <div className="text-xs text-error p-2">Failed to load commit history.</div>
+        <div role="alert" className="text-xs text-error p-2">
+          {error.message === "checkout unavailable"
+            ? "This sandbox has no available Git checkout."
+            : error.message === "checkout busy"
+              ? "Git is busy. Refresh after the current operation finishes."
+              : "Could not read local commit history. Try refreshing."}
+        </div>
       )}
 
       {!isLoading && !error && (!data?.commits || data.commits.length === 0) && (
@@ -465,6 +471,11 @@ export function CommitHistoryPanel({ envId }: { envId: string }) {
             </div>
           ))}
         </div>
+      )}
+      {data?.shallow && !error && (
+        <p className="text-xs text-on-surface-variant">
+          This sandbox has a shallow clone. Earlier commits are available on GitHub.
+        </p>
       )}
     </div>
   );
