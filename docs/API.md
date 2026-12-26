@@ -1,5 +1,8 @@
 # API Reference — Control Plane & BFF
 
+> Related reading includes the [documentation index](README.md) and [project guide](PROJECT_GUIDE.md).
+
+
 The platform exposes two coordinated API layers:
 1. **Control Plane (`http://localhost:8080`)**: Core Go backend handling sandbox orchestration, Docker lifecycle, database sidecars, and live WebSockets.
 2. **Frontend BFF (`http://localhost:3000/api`)**: Next.js App Router handlers providing Workspace Project scoping, team member management, and local Git operations.
@@ -9,7 +12,7 @@ The platform exposes two coordinated API layers:
 ## 1. Authentication & Session Conventions
 
 - **Session Cookie (`asl_session`)**: Contains an AES-256-GCM encrypted token of the authenticated user's ID (`SECRETS_ENCRYPTION_KEY`). Set via `httpOnly` cookie.
-- **Dev Auth Mode (Default)**: If `GITHUB_CLIENT_ID` is unset, all requests are automatically assigned the local `devuser` (ID `1`), allowing complete access without requiring an OAuth roundtrip.
+Development login uses `/api/auth/dev-login` to establish a session when development authentication is enabled. Production requires GitHub OAuth.
 - **Standard Error Format**: Errors return JSON with `{ "error": "<detailed message>" }` and appropriate HTTP status codes.
 
 ---
@@ -58,12 +61,19 @@ Returned by all sandbox endpoints (`sandboxJSON`):
 | `GET` | `/api/sandboxes/` | List all sandboxes for the authenticated user |
 | `POST`| `/api/sandboxes/` | Create & queue a new sandbox deployment (Body below) |
 | `GET` | `/api/sandboxes/{id}` | Retrieve sandbox status and metadata |
+| `GET` | `/api/sandboxes/{id}/lifecycle/status` | Real-time idle TTL, warning flag, grace period, active operation, and retention deadline |
+| `POST`| `/api/sandboxes/{id}/activity` | Authenticated presence touch; resets idle timer and clears warning/grace flags |
+| `POST`| `/api/sandboxes/{id}/operations/start` | Register bounded operation (`BUILD`, `DEPENDENCY_INSTALL`, `GIT_PULL`, `GIT_COMMIT`, `UPLOAD`, `MIGRATION`) to defer hibernation |
+| `POST`| `/api/sandboxes/{id}/operations/end` | Terminate active operation protection |
+| `POST`| `/api/sandboxes/{id}/restore` | Create a new sandbox instance from preserved workspace files without reviving expired runtime |
 | `POST`| `/api/sandboxes/{id}/actions/extend` | Extend sandbox lifetime (`additional_seconds`) |
 | `POST`| `/api/sandboxes/{id}/actions/destroy`| Permanently destroy sandbox and tear down sidecars |
 | `POST`| `/api/sandboxes/{id}/fork` | Clone sandbox working tree into a new sibling sandbox |
 | `POST`| `/api/sandboxes/{id}/deploy` | Trigger a manual redeployment from current working tree |
 | `GET` | `/api/sandboxes/{id}/deployments` | List historical deployments and build logs |
 | `GET` | `/api/sandboxes/{id}/warnings` | Check remaining lifetime and expiration warnings |
+| `GET` | `/api/analytics` | [Scoped metrics, trends and anomaly events](analytics/RESOURCE_ANALYTICS_AND_ANOMALY_DETECTION.md#protected-api) |
+| `PATCH` | `/api/analytics/{id}/{event}` | Acknowledge or resolve an anomaly with editor or owner access |
 | `GET` | `/api/sandboxes/{id}/stats/history` | Historical metrics (`?range=1h\|6h\|24h\|7d`) |
 
 ### Create Sandbox — `POST /api/sandboxes/`
@@ -74,8 +84,35 @@ Returned by all sandbox endpoints (`sandboxJSON`):
   "lifetime_seconds": 86400,                              // Optional (300 to 604800, default 86400)
   "idle_timeout_seconds": 900,                            // Optional (default 900)
   "database": "auto",                                     // "auto" | "postgres" | "mysql" | "none"
-  "env_vars": { "API_KEY": "sandbox_secret_key" }         // Encrypted with AES-256-GCM at rest
+  "env_vars": { "API_KEY": "sandbox_secret_key" },        // Encrypted with AES-256-GCM at rest
+  "build_config": {
+    "runtime_version": "python:3.11"                      // Optional explicit runtime selection
+  }
 }
+```
+
+### The Deployment Object — `GET /api/sandboxes/{id}/deployments`
+Returns chronological deployments with runtime telemetry:
+
+```jsonc
+[
+  {
+    "id": "e4f8841c-80a5-4e31-8ca6-b82531a7b458",
+    "sandbox_id": "6a90fec3-8aad-4024-b83e-1cb76d867c9f",
+    "trigger": "initial",                                 // "initial" | "save_redeploy" | "github_push"
+    "status": "success",                                  // "building" | "success" | "failed"
+    "requested_runtime": "python:3.11",                   // Requested runtime constraint
+    "resolved_runtime": "python 3.11.9",                  // Canonical exact resolved runtime
+    "runtime_artifact_id": "asl-runtime-python-3.11.9-amd64-7e2f10b0", // Immutable cache key
+    "provisioning_status": "VERSION_SUPPORTED",           // VERSION_SUPPORTED | VERSION_PROVISIONING_REQUIRED | ...
+    "build_failure_reason": null,                         // Categorized failure reason on error
+    "build_duration_ms": 1420,
+    "image_size_bytes": 145892340,
+    "log_excerpt": "=> [1/4] FROM ghcr.io/railpack-runtime...",
+    "created_at": "2026-11-15T06:22:05Z",
+    "updated_at": "2026-11-15T06:22:19Z"
+  }
+]
 ```
 
 ---
@@ -99,6 +136,14 @@ Returned by all sandbox endpoints (`sandboxJSON`):
 ```
 
 ### Commit & Push — `POST /api/sandboxes/{id}/commit`
+
+The editor defaults to a separate branch per sandbox. **Commit Only** sends `commit_only: true` to save the commit locally without contacting GitHub. **Commit & Push** stages eligible files, runs secret protection and sends the commit to the displayed branch. A successful push returns `pushed: true`, the commit hash and branch.
+
+If GitHub rejects a push, the response includes the saved commit, branch and a `reconnect` flag. Reauthorize with the same account through `/api/auth/github` when requested. The editor reads `pending_commit` from `GET /api/sandboxes/{id}/git/status`. **Push saved commit** submits `{"push_commit":"<full hash>"}` to the commit endpoint. A changed HEAD or dirty tree returns 409. Local commits remain subject to workspace retention.
+
+Forks of a Git checkout use the parent’s origin tracking reference as a shallow baseline. The fork has its own index and configuration. Edits from the copied files remain visible for review. A missing origin tracking reference prevents Git initialization and leaves the sandbox files available.
+
+
 ```jsonc
 {
   "message": "Update database connection string",
@@ -159,6 +204,13 @@ Workspace projects provide team-based organization, repository grouping, and env
 | `GET` | `/api/projects/{id}/workspaces` | List sandboxes scoped exclusively to this project |
 | `POST`| `/api/projects/{id}/link` | Link an existing sandbox ID to this project |
 | `GET` | `/api/projects/{id}/change-requests` | List change requests in this project |
+| `GET` | `/api/invitations` | List pending collaboration invitations for authenticated user |
+| `POST`| `/api/invitations/{id}/accept` | Accept an invitation to join a shared project |
+| `POST`| `/api/invitations/{id}/reject` | Decline an invitation to join a shared project |
+
+### Spaces Policy & Constraints
+- **Default Project (Personal Space)**: ID `default-project`. Automatically created for each user, owned exclusively by that user. Private to that user; cannot be shared or invited to (`403 Forbidden` if invite is attempted). Sharing controls do not appear.
+- **Shareable Projects**: Explicitly created for collaboration. Supports role-based access control (`OWNER`, `EDITOR`, `VIEWER`), invitations, member role updates, and shared container access.
 
 ---
 
@@ -232,3 +284,156 @@ Emits normalized container metrics approximately once per second:
 | `1008` | Policy violation (unauthorized / not sandbox owner). | Stops retrying; displays authorization alert. |
 | `1006` | Abnormal closure (backend unreachable or network drop). | Exponential backoff (1s, 2s, 4s, 8s, up to 15s; max 5 attempts). |
 | `1011` | Unexpected internal server error. | Reconnects with exponential backoff. |
+
+---
+
+## 4. Environment Variables & Secret Security Endpoints
+
+### Upload Environment Variables — `POST /api/sandboxes/{id}/env/upload`
+Uploads raw `.env` contents with merge or replace semantics:
+- **Request Body:**
+  ```json
+  {
+    "content": "PORT=8080\nAPI_KEY=sk-test-12345",
+    "strategy": "merge" // "merge" (default) or "replace"
+  }
+  ```
+- **Response (`200 OK`):**
+  ```json
+  {
+    "message": "Environment variables updated successfully (2 variables processed)"
+  }
+  ```
+
+### Detect Required Environment Variables — `GET /api/sandboxes/{id}/env/requirements`
+Inspects workspace template files (`.env.example`, `.env.sample`, `.env.template`) and source code for required variables:
+- **Response (`200 OK`):**
+  ```json
+  {
+    "required": [
+      {
+        "key": "DATABASE_URL",
+        "example": "postgres://user:pass@localhost:5432/db",
+        "description": "PostgreSQL connection string",
+        "is_configured": true
+      },
+      {
+        "key": "SECRET_KEY",
+        "example": "",
+        "description": "Application session secret",
+        "is_configured": false
+      }
+    ],
+    "missing": 1
+  }
+  ```
+
+---
+
+## 5. Sandbox Project Management & Git Shield Endpoints
+
+### Rename Sandbox — `POST /api/sandboxes/{id}/rename`
+Updates canonical display name and syncs URL-safe slug:
+- **Request Body:** `{ "name": "Weather API Prod Testing" }`
+- **Response (`200 OK`):** `{ "message": "Sandbox renamed successfully", "sandbox": { ... } }`
+
+### Transfer Sandbox to Project — `POST /api/sandboxes/{id}/transfer`
+Atomically moves sandbox ownership and links repository to the destination project:
+- **Request Body:** `{ "project_id": "c1f7b820-21a4-4f9e-a890-..." }`
+- **Response (`200 OK`):** `{ "message": "Sandbox transferred successfully", "project_id": "..." }`
+
+### Untrack Sensitive File from Git — `POST /api/sandboxes/{id}/git/untrack`
+Safely removes file from the Git index, appends it to `.gitignore`, and preserves the local file on disk:
+- **Request Body:** `{ "path": ".env" }`
+- **Response (`200 OK`):** `{ "message": ".env untracked from Git and added to .gitignore" }`
+
+## Registered Go endpoints
+
+The management listener registers these methods. Each protected handler performs its resource-specific checks. Next.js also provides browser-facing adapters under `frontend/app/api`.
+
+| Method | Path | Access |
+| --- | --- | --- |
+| GET | `/api/health` | Public entry point |
+| GET | `/api/ready` | Public entry point |
+| GET | `/api/auth/github` | Public entry point |
+| GET | `/api/auth/github/callback` | Public entry point |
+| POST | `/api/auth/dev-login` | Public entry point |
+| GET | `/api/auth/dev-login` | Public entry point |
+| POST | `/api/auth/logout` | Public entry point |
+| GET | `/api/me` | Authenticated |
+| GET | `/api/analytics` | Authenticated |
+| PATCH | `/api/analytics/{id}/{event}` | Authenticated |
+| PUT | `/api/me` | Authenticated |
+| PATCH | `/api/me` | Authenticated |
+| DELETE | `/api/me` | Authenticated |
+| GET | `/api/users/search` | Authenticated |
+| GET | `/api/projects/` | Authenticated |
+| POST | `/api/projects/` | Authenticated |
+| GET | `/api/projects/{id}` | Authenticated |
+| PUT | `/api/projects/{id}` | Authenticated |
+| PATCH | `/api/projects/{id}` | Authenticated |
+| DELETE | `/api/projects/{id}` | Authenticated |
+| POST | `/api/projects/{id}/transfer` | Authenticated |
+| GET | `/api/projects/{id}/members` | Authenticated |
+| PATCH | `/api/projects/{id}/members/{userId}` | Authenticated |
+| DELETE | `/api/projects/{id}/members/{userId}` | Authenticated |
+| GET | `/api/projects/{id}/invitations` | Authenticated |
+| POST | `/api/projects/{id}/invitations` | Authenticated |
+| GET | `/api/projects/{id}/repositories` | Authenticated |
+| POST | `/api/projects/{id}/repositories` | Authenticated |
+| DELETE | `/api/projects/{id}/repositories/{repoId}` | Authenticated |
+| GET | `/api/projects/{id}/sandboxes` | Authenticated |
+| POST | `/api/projects/{id}/sandboxes` | Authenticated |
+| DELETE | `/api/projects/{id}/sandboxes/{sandboxId}` | Authenticated |
+| GET | `/api/projects/{id}/activity` | Authenticated |
+| GET | `/api/invitations/` | Authenticated |
+| PATCH | `/api/invitations/{id}` | Authenticated |
+| DELETE | `/api/invitations/{id}` | Authenticated |
+| POST | `/api/invitations/{id}/accept` | Authenticated |
+| POST | `/api/invitations/{id}/reject` | Authenticated |
+| POST | `/api/invitations/{id}/revoke` | Authenticated |
+| POST | `/api/invitations/{id}/resend` | Authenticated |
+| GET | `/api/sandboxes/` | Authenticated |
+| POST | `/api/sandboxes/` | Authenticated |
+| GET | `/api/sandboxes/{id}` | Authenticated |
+| DELETE | `/api/sandboxes/{id}` | Authenticated |
+| GET | `/api/sandboxes/{id}/logs` | Authenticated |
+| POST | `/api/sandboxes/{id}/actions/extend` | Authenticated |
+| POST | `/api/sandboxes/{id}/actions/destroy` | Authenticated |
+| POST | `/api/sandboxes/{id}/fork` | Authenticated |
+| GET | `/api/sandboxes/{id}/deployments` | Authenticated |
+| POST | `/api/sandboxes/{id}/restart` | Authenticated |
+| POST | `/api/sandboxes/{id}/deploy` | Authenticated |
+| POST | `/api/sandboxes/{id}/branch` | Authenticated |
+| GET | `/api/sandboxes/{id}/warnings` | Authenticated |
+| GET | `/api/sandboxes/{id}/stats/history` | Authenticated |
+| POST | `/api/sandboxes/{id}/activity` | Authenticated |
+| GET | `/api/sandboxes/{id}/lifecycle/status` | Authenticated |
+| POST | `/api/sandboxes/{id}/operations/start` | Authenticated |
+| POST | `/api/sandboxes/{id}/operations/end` | Authenticated |
+| POST | `/api/sandboxes/{id}/restore` | Authenticated |
+| PUT | `/api/sandboxes/{id}/settings` | Authenticated |
+| PATCH | `/api/sandboxes/{id}/settings` | Authenticated |
+| POST | `/api/sandboxes/{id}/transfer` | Authenticated |
+| POST | `/api/sandboxes/{id}/rename` | Authenticated |
+| PATCH | `/api/sandboxes/{id}/rename` | Authenticated |
+| GET | `/api/sandboxes/{id}/env` | Authenticated |
+| POST | `/api/sandboxes/{id}/env` | Authenticated |
+| DELETE | `/api/sandboxes/{id}/env/{key}` | Authenticated |
+| POST | `/api/sandboxes/{id}/env/upload` | Authenticated |
+| GET | `/api/sandboxes/{id}/env/requirements` | Authenticated |
+| POST | `/api/sandboxes/{id}/env/apply` | Authenticated |
+| GET | `/api/sandboxes/{id}/files` | Authenticated |
+| POST | `/api/sandboxes/{id}/files/delete` | Authenticated |
+| GET | `/api/sandboxes/{id}/git/status` | Authenticated |
+| GET | `/api/sandboxes/{id}/git/branches` | Authenticated |
+| GET | `/api/sandboxes/{id}/git/log` | Authenticated |
+| POST | `/api/sandboxes/{id}/git/branch` | Authenticated |
+| POST | `/api/sandboxes/{id}/git/checkout` | Authenticated |
+| GET | `/api/sandboxes/{id}/file` | Authenticated |
+| PUT | `/api/sandboxes/{id}/file` | Authenticated |
+| POST | `/api/sandboxes/{id}/file` | Authenticated |
+| POST | `/api/sandboxes/{id}/commit` | Authenticated |
+| POST | `/api/sandboxes/{id}/git/untrack` | Authenticated |
+| GET | `/api/sandboxes/{id}/logs/ws` | Authenticated |
+| GET | `/api/sandboxes/{id}/stats/ws` | Authenticated |

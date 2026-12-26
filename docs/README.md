@@ -1,47 +1,75 @@
-# API Sandbox Links — Documentation Index
+# API Sandbox Links documentation
 
-Turn any public GitHub repository into a disposable, time-limited, remotely-accessed cloud sandbox. This is the master index and guide to all project documentation.
+Start with the [project guide](PROJECT_GUIDE.md) for the repository-to-preview workflow or [local setup](SETUP.md) to run the stack.
 
----
+## Manuals
 
-## Documentation Catalog
+- [API Sandbox Links - Comprehensive QA and Release Validation Report](../QA_REPORT.md)
+- [API Sandbox Links](../README.md)
+- [Backend: Control Plane & Gateway Proxy](../backend/README.md)
+- [API Reference — Control Plane & BFF](API.md)
+- [Architecture & System Design](ARCHITECTURE.md)
+- [Repository Engineering Audit & Remediation Findings Report](AUDIT_REPORT.md)
+- [Project Collaboration & Container Sharing Specification](COLLABORATION.md)
+- [Database & Persistence Architecture](DATABASE.md)
+- [Sandbox Lifecycle Management & Security Specification](LIFECYCLE.md)
+- [PRD: Safe Evolution of api-sandbox-links — Builder Abstraction, Railpack Migration & Production Readiness](PRD.md)
+- [API Sandbox Links Project Guide](PROJECT_GUIDE.md)
+- [Production Operations Runbook](RUNBOOK.md)
+- [Security Architecture & Threat Model](SECURITY.md)
+- [Setup (Local Development)](SETUP.md)
+- [Stage 1: Single-Tenant Production Completion — Repository Audit Report](SINGLE_TENANT_AUDIT.md)
+- [Resource analytics and anomaly detection](analytics/RESOURCE_ANALYTICS_AND_ANOMALY_DETECTION.md)
+- [Centralized Configuration Management Architecture](architecture/CONFIGURATION_MANAGEMENT.md)
+- [Environment Variable Lifecycle, Encryption, and Secret Protection Architecture](architecture/ENVIRONMENT_VARIABLE_LIFECYCLE.md)
+- [Frontend: Next.js Cloud IDE & Platform Console](../frontend/README.md)
 
-| Document | Purpose & Scope | Key Code References |
-|---|---|---|
-| **[SETUP.md](SETUP.md)** | Step-by-step local development setup, environment variables, build orders, port configurations, and troubleshooting. | [`backend/internal/config/config.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/config/config.go), [`docker-compose.dev.yml`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docker-compose.dev.yml), [`.env.example`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/.env.example) |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | System design, two-listener split (`:8080` API vs `:8090` Gateway), single-flight wake-on-request, Railpack/Dockerfile builders, sidecar databases, and reapers. | [`backend/internal/orchestrator/`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/), [`backend/internal/proxy/`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/proxy/), [`traefik/dynamic.yml`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/traefik/dynamic.yml) |
-| **[API.md](API.md)** | Complete REST & WebSocket API reference: Sandboxes, Workspace Projects, Collaborators, Monaco Editor file operations, and Git push routes. | [`backend/internal/api/router.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/router.go), [`frontend/app/api/`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/frontend/app/api/) |
-| **[DATABASE.md](DATABASE.md)** | PostgreSQL schema, versioned migrations, GORM entity models, activation timestamp mechanics, and snapshot retention. | [`backend/migrations/`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/migrations/), [`backend/internal/db/models.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/db/models.go) |
-| **[SECURITY.md](SECURITY.md)** | Security posture, Linux capability dropping (`CapDrop: ALL`), Google gVisor kernel containment (`runsc`), AES-256 token encryption, and threat models. | [`backend/internal/orchestrator/lifecycle.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/orchestrator/lifecycle.go), [`backend/internal/api/auth.go`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/backend/internal/api/auth.go) |
-| **[RUNBOOK.md](RUNBOOK.md)** | Production operations, single-node deployment runbook, automated recovery, systemd unit configurations, and TLS management. | [`docker-compose.prod.yml`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/docker-compose.prod.yml), [`traefik/`](file:///home/swordrookie/projects/api_sandbox_links/api-sandbox-links/traefik/) |
-| **[PRD.md](PRD.md)** | Product requirements document, feature specifications, performance milestones, and architectural acceptance criteria. | Specifications & feature deliverables |
+## Quality assurance
 
----
+- [API Sandbox Links — Architecture & System Inventory](qa/ARCHITECTURE_INVENTORY.md)
+- [API Sandbox Links — End-to-End Test Plan](qa/END_TO_END_TEST_PLAN.md)
+- [API Sandbox Links — Failure & Chaos Recovery Test Plan](qa/FAILURE_RECOVERY_TEST_PLAN.md)
+- [API Sandbox Links — Feature Test Matrix](qa/FEATURE_TEST_MATRIX.md)
+- [API Sandbox Links — Performance, Concurrency & Scalability Test Plan](qa/PERFORMANCE_TEST_PLAN.md)
+- [API Sandbox Links — Isolated QA Environment Specification](qa/QA_ENVIRONMENT.md)
+- [End-to-End Regression Test Results & User Journey Verification](qa/REGRESSION_RESULTS.md)
+- [API Sandbox Links — Production Release Checklist & Defect Register](qa/RELEASE_CHECKLIST.md)
+- [API Sandbox Links — Application Security & Multi-Tenant Test Plan](qa/SECURITY_TEST_PLAN.md)
+- [Test Coverage, Gap Analysis, and Verification Strategy](qa/TEST_COVERAGE_AND_GAPS.md)
 
-## Architecture Flow Overview
+## Engineering reviews
 
-```
-Browser ── :3000 (Next.js Console) ──▶ API :8080 (REST + WebSockets)  ──▶ PostgreSQL (:5434) & Redis (:6380)
-Browser ── :80 (Traefik Edge)      ──▶ Gateway :8090 (Wake Proxy)     ──▶ App Sandbox Container (:internal_port)
-```
-
-1. **Control Plane (`:8080`)**: Handled by the Go `chi` router. Manages sandbox lifecycle, workspace project scoping, user authentication, file tree inspection, and live metric WebSocket streams.
-2. **Gateway Proxy (`:8090`)**: Intercepts inbound traffic for all `*.sandbox.localhost` subdomains. If a target container is hibernated, it wakes the container, awaits TCP healthiness, and reverse-proxies the request transparently.
-3. **Builder Engine (`:1234`)**: Powered by a rootless BuildKit daemon communicating with Railpack to provide layer caching and fast OCI image builds.
-
----
-
-## Verifying Stack Health
-
-Before troubleshooting UI symptoms, verify that the backend and edge proxy are listening:
-
-```bash
-# Check control plane health
-curl -s http://localhost:8080/api/health
-# Response: {"status":"ok","time":"...","dev_auth":true}
-
-# Check edge Traefik router
-curl -I http://localhost:80
-```
-
-A browser reporting WebSocket close code `1006` typically indicates the backend process is stopped or inaccessible rather than a protocol failure. Refer to [SETUP.md](SETUP.md) for diagnostics.
+- [Architecture Evaluation & Subsystem Analysis](audit/ARCHITECTURE_EVALUATION.md)
+- [Code Quality & Engineering Evaluation Report](audit/CODE_QUALITY_REPORT.md)
+- [Critical findings verification](audit/CRITICAL_FINDINGS_VERIFICATION.md)
+- [Critical remediation report — REL-101 and SEC-101](audit/CRITICAL_REMEDIATION_REPORT.md)
+- [Dashboard and profile UI refinement](audit/DASHBOARD_PROFILE_UI_REFINEMENT.md)
+- [Dead Code, Deprecated Modules, and Dependency Audit](audit/DEAD_CODE_AND_DEPENDENCY_AUDIT.md)
+- [Feature Completeness and Verification Matrix](audit/FEATURE_COMPLETENESS.md)
+- [API Sandbox Links — Full project completeness audit](audit/FULL_PROJECT_COMPLETENESS_AUDIT.md)
+- [Complete Hardcoding, Mock Data, and Static Implementation Audit](audit/HARDCODING_AND_MOCK_AUDIT.md)
+- [Idle inactivity and hibernated expiration reset](audit/IDLE_TIMEOUT_RESET_FIX_REPORT.md)
+- [Intelligence Layer Architecture, Heuristics, and AI Integration Audit](audit/INTELLIGENCE_LAYER_AUDIT.md)
+- [Landing page visual redesign V2](audit/LANDING_PAGE_REDESIGN.md)
+- [Profile workspace applied to /profile](audit/PROFILE_PAGE_REDESIGN.md)
+- [REL-09 implementation report](audit/REL-09_IMPLEMENTATION_REPORT.md)
+- [REL-09 retention key lifecycle implementation](audit/REL-09_KEY_LIFECYCLE_IMPLEMENTATION_REPORT.md)
+- [REL-09 independent key lifecycle review](audit/REL-09_KEY_LIFECYCLE_REVIEW_REPORT.md)
+- [REL-09 R2CV independent restore approval review](audit/REL-09_R2C_REVIEW_REPORT.md)
+- [REL-09 R2 restore metadata and source provenance](audit/REL-09_R2_IMPLEMENTATION_REPORT.md)
+- [REL-09 R3 implementation report](audit/REL-09_R3_IMPLEMENTATION_REPORT.md)
+- [REL-09 R3V independent verification](audit/REL-09_R3_REVIEW_REPORT.md)
+- [REL-09 R4CE-A preparation report](audit/REL-09_R4CE_A_PREPARATION_REPORT.md)
+- [REL-09 R4CE-B — Explicit BuildKit identity verification](audit/REL-09_R4CE_B_IMPLEMENTATION_REPORT.md)
+- [REL-09 R4CE-C — CI live BuildKit verification preparation](audit/REL-09_R4CE_C_IMPLEMENTATION_REPORT.md)
+- [REL-09 R4C — BuildKit process inspection correction](audit/REL-09_R4C_IMPLEMENTATION_REPORT.md)
+- [REL-09 R4CV — Independent process inspection verification](audit/REL-09_R4C_REVIEW_REPORT.md)
+- [REL-09 R4 BuildKit maintenance implementation](audit/REL-09_R4_IMPLEMENTATION_REPORT.md)
+- [REL-09 R4V independent BuildKit maintenance review](audit/REL-09_R4_REVIEW_REPORT.md)
+- [REL-09 retention eligibility and archive integrity](audit/REL-09_RETENTION_IMPLEMENTATION_REPORT.md)
+- [REL-09 independent retention review](audit/REL-09_RETENTION_REVIEW_REPORT.md)
+- [REL-09 independent implementation review](audit/REL-09_REVIEW_REPORT.md)
+- [Remediation Log & Action Tracking Register](audit/REMEDIATION_LOG.md)
+- [API Sandbox Links — Audit remediation plan](audit/REMEDIATION_PLAN.md)
+- [API Sandbox Links — Complete Repository Overview & Module Inventory](audit/REPOSITORY_OVERVIEW.md)
+- [Security, Multi-Tenant Isolation, and Threat Model Audit](audit/SECURITY_AUDIT.md)

@@ -1,17 +1,23 @@
 # Frontend: Next.js Cloud IDE & Platform Console
 
+> Related reading includes the [documentation index](../docs/README.md) and [project guide](../docs/PROJECT_GUIDE.md).
+
+
 [![Next.js](https://img.shields.io/badge/Next.js-16.2-black?style=flat&logo=next.js)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=flat&logo=react)](https://react.dev)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4.0-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=flat&logo=typescript)](https://www.typescriptlang.org)
 
-The frontend provides the graphical user interface and developer console for the **API Sandbox** platform. It combines a production-grade cloud sandbox management dashboard with an in-browser Web IDE powered by Microsoft Monaco Editor and real-time WebSocket streams.
+The frontend provides the graphical user interface and developer console for the **API Sandbox** platform. It combines a production-grade cloud sandbox management dashboard with an in-browser Web IDE powered by workspace editor and real-time WebSocket streams.
 
 ---
 
 ## Key Features
 
-* 💻 **In-Browser Cloud IDE**: Full-screen workspace with Monaco Editor, dynamic file tree explorer, live file save, and automated save-redeploy pipeline.
+* 💻 **In-Browser Cloud IDE & Sandbox Studio**: Full-screen workspace with workspace editor, dynamic file tree explorer, live file save, and automated save-redeploy pipeline.
+* 🔑 **Environment Variable Onboarding Wizard**: First-run popup detecting missing environment requirements with `.env` upload (`MERGE` vs `REPLACE`), manual key-value editing, and encrypted persistence.
+* 🛡️ **Git Pre-Commit Secret Shield**: In-browser commit modal surfaces security policy violations (AWS keys, GitHub tokens, protected `.env` files) with one-click untrack functionality.
+* 📐 **Standardized Full-Width Studio Layout**: Unified container sizing across workspace editor, Logs, Collaborators, Team Activity, and Settings panels (`calc(100vh - 260px)`).
 * 🖥️ **Theme-Synchronized Terminal Consoles**: Real-time BuildKit log streams and live application stdout/stderr outputs styled in unified **Ash Grey** (`#EAECEF` light / `#1C1F24` dark) with custom scrollbars and step indicators.
 * 👥 **Workspace Projects Management**: Create and manage microservice workspaces, invite engineering team members with role-based access (`OWNER`, `EDITOR`, `VIEWER`), and isolate project environments with zero cross-tenant leakage.
 * 🌿 **Zero-Drift Git UI**: Visual branch management, current commit tracking, one-click commit & push to GitHub branches, and safe change preview boundaries.
@@ -29,11 +35,13 @@ frontend/app/
 │   ├── dashboard/page.tsx                  # Active sandboxes overview & quick actions
 │   ├── projects/page.tsx                   # Workspace projects listing & creation modal
 │   ├── projects/[id]/page.tsx              # Project details: Repos, Members, Workspaces, Sandboxes
-│   ├── environments/[id]/page.tsx          # Full cloud IDE: Editor, Logs, Terminal & Git UI
+│   ├── sandboxes/[id]/page.tsx             # Canonical Studio: editor, Logs, Collaborators, Settings
+│   ├── environments/[id]/page.tsx          # Backward-compatible redirect to /sandboxes/[id]
 │   ├── upload/page.tsx                     # Deploy new sandbox wizard (Repo, Branch, Database)
 │   └── profile/page.tsx                    # User settings, activity feed & credentials
 ├── api/                                    # Next.js BFF (Backend-for-Frontend) route handlers
-│   ├── environments/                       # Sandbox proxy & project-scoped filtering
+│   ├── environments/                       # Forwarding proxies with session cookie preservation
+│   ├── sandboxes/                          # Canonical sandbox creation & transfer API routes
 │   ├── projects/                           # Project creation, members, repos, workspaces
 │   └── me/                                 # Rewrites to backend /api/me
 ├── login/page.tsx                          # Developer login & GitHub OAuth sign-in

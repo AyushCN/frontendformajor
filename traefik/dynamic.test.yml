@@ -1,0 +1,37 @@
+http:
+  routers:
+    sandbox-path-test:
+      rule: Host(`fedora.tail13c0e8.ts.net`) && (Path(`/sandbox`) || PathPrefix(`/sandbox/`))
+      priority: 110
+      entryPoints:
+        - web
+      service: sandbox-gateway
+    dashboard-test:
+      rule: (Host(`dashboard.test`) || Host(`ra1195.tunnel.dnsexit.com`) || Host(`fedora.tail13c0e8.ts.net`))
+      entryPoints:
+      - web
+      service: dashboard-frontend
+    sandbox-test:
+      rule: HostRegexp(`^[a-z0-9-]+\.127\.0\.0\.1\.nip\.io$`)
+      entryPoints:
+      - web
+      service: sandbox-gateway
+    dashboard-ws-test:
+      rule: (Host(`dashboard.test`) || Host(`ra1195.tunnel.dnsexit.com`) || Host(`fedora.tail13c0e8.ts.net`)) && PathRegexp(`^/api/sandboxes/[^/]+/(logs|stats)/ws$`)
+      priority: 100
+      entryPoints:
+      - web
+      service: backend-api
+  services:
+    backend-api:
+      loadBalancer:
+        servers:
+        - url: http://host.docker.internal:8080
+    dashboard-frontend:
+      loadBalancer:
+        servers:
+        - url: http://host.docker.internal:3001
+    sandbox-gateway:
+      loadBalancer:
+        servers:
+        - url: http://host.docker.internal:8090

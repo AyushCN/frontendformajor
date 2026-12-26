@@ -18,6 +18,7 @@ import {
   Server,
   ExternalLink,
   Copy,
+  RefreshCw,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { motion } from "framer-motion";
@@ -108,6 +109,7 @@ export default function SandboxesDashboard() {
     data: dataRaw,
     error,
     isLoading,
+    mutate,
   } = useSWR<any>("/api/environments", fetcher, {
     refreshInterval: 3000,
   });
@@ -185,7 +187,7 @@ export default function SandboxesDashboard() {
       </div>
 
       {/* Metric Stat Pills (Lumio Style) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-xs flex flex-col justify-between transition-colors">
           <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
             Total Sandboxes
@@ -221,18 +223,6 @@ export default function SandboxesDashboard() {
             <span className="text-xs text-sky-600/70 dark:text-sky-400/60">BuildKit queue</span>
           </div>
         </div>
-
-        <div className="p-4 rounded-2xl bg-surface-container-lowest border border-outline-variant shadow-xs flex flex-col justify-between transition-colors">
-          <span className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">
-            Isolation Protocol
-          </span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-sm font-bold text-on-surface font-mono">
-              gVisor runsc
-            </span>
-            <span className="text-xs text-emerald-600 dark:text-emerald-400">hardened</span>
-          </div>
-        </div>
       </div>
 
       {/* Filter / Search Bar */}
@@ -245,7 +235,7 @@ export default function SandboxesDashboard() {
           className="w-full max-w-md h-10 px-4 rounded-full bg-surface-container-lowest border border-outline-variant text-xs text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-outline-variant transition-colors shadow-xs"
         />
         <span className="text-xs font-mono text-on-surface-variant hidden sm:block">
-          Showing {filteredEnvs.length} environments
+          Showing {filteredEnvs.length} sandboxes
         </span>
       </div>
 
@@ -261,11 +251,21 @@ export default function SandboxesDashboard() {
             ))}
           </div>
         ) : error ? (
-          <div className="bg-red-500/10 border border-red-500/20 p-12 rounded-[32px] text-center">
-            <XCircle className="w-8 h-8 text-red-500 dark:text-red-400 mx-auto mb-3" />
-            <p className="text-red-500 dark:text-red-400 font-semibold text-sm">
+          <div className="bg-red-500/10 border border-red-500/20 p-10 rounded-[32px] text-center max-w-xl mx-auto my-6">
+            <XCircle className="w-10 h-10 text-red-500 dark:text-red-400 mx-auto mb-3" />
+            <h3 className="text-red-500 dark:text-red-400 font-bold text-base mb-1">
               Failed to load sandboxes
+            </h3>
+            <p className="text-xs text-on-surface-variant mb-4 leading-relaxed">
+              Unable to reach the backend API server. If running in local development or Docker, ensure the backend container and Traefik gateway are running.
             </p>
+            <button
+              onClick={() => mutate()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 text-xs font-semibold transition-all cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry Connection</span>
+            </button>
           </div>
         ) : filteredEnvs.length === 0 ? (
           <div className="bg-surface-container-lowest border border-outline-variant rounded-[32px] py-20 px-6 text-center flex flex-col items-center">
@@ -277,8 +277,8 @@ export default function SandboxesDashboard() {
             </h3>
             <p className="text-xs text-on-surface-variant mb-6 max-w-sm">
               {searchQuery
-                ? "No environments match your search query."
-                : "Deploy your first isolated code environment with zero configuration."}
+                ? "No sandboxes match your search query."
+                : "Deploy your first isolated code sandbox with zero configuration."}
             </p>
             <Link
               href="/upload"
@@ -297,7 +297,7 @@ export default function SandboxesDashboard() {
                 transition={{ delay: idx * 0.03, duration: 0.3 }}
               >
                 <div
-                  onClick={() => router.push(`/environments/${env.id}`)}
+                  onClick={() => router.push(`/sandboxes/${env.id}`)}
                   className="bg-surface-container-lowest border border-outline-variant rounded-[28px] p-6 h-full flex flex-col justify-between transition-all duration-300 hover:border-outline-variant/80 hover:shadow-lg dark:hover:shadow-[0_16px_48px_rgba(0,0,0,0.45)] hover:-translate-y-1 relative overflow-hidden group cursor-pointer"
                 >
                   <div>

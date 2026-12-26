@@ -1,39 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useAuth } from "@/lib/auth";
-import { Terminal, Shield, ArrowRight, Sparkles, CheckCircle2 } from "lucide-react";
+import { Terminal, Shield, CheckCircle2 } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Logo } from "@/components/Logo";
 
 export default function LoginPage() {
-  const router = useRouter();
-  const { login } = useAuth();
-  const [showLoader, setShowLoader] = useState(false);
-
-  const handleDevLogin = () => {
-    setShowLoader(true);
-    setTimeout(() => {
-      login();
-    }, 1000);
-  };
-
-  if (showLoader) {
-    return (
-      <div className="bg-[#FAF9F5] text-[#1B1B1B] min-h-screen flex flex-col items-center justify-center relative font-sans selection:bg-black selection:text-white">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white mb-8 shadow-2xl animate-pulse">
-          <Sparkles className="w-8 h-8" />
-        </div>
-        <h2 className="text-2xl font-bold tracking-tight text-black mb-2">
-          Initializing Workspace...
-        </h2>
-        <p className="text-xs text-neutral-500 font-mono">
-          Loading credentials and active sandbox sessions
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className="bg-[#FAF9F5] dark:bg-[#0C0C0F] text-[#1B1B1B] dark:text-[#EDEDF2] min-h-screen flex flex-col justify-between selection:bg-black selection:text-white font-sans antialiased relative overflow-hidden transition-colors duration-200">
@@ -43,14 +16,7 @@ export default function LoginPage() {
 
       {/* Top Header */}
       <header className="w-full max-w-6xl mx-auto px-6 py-8 flex items-center justify-between z-10">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white font-black text-xs shrink-0 shadow-md group-hover:scale-105 transition-transform">
-            A
-          </div>
-          <span className="font-bold text-sm tracking-tight text-black dark:text-white">
-            API Sandbox
-          </span>
-        </Link>
+        <Logo href="/" className="group" />
         <div className="flex items-center gap-4">
           <ThemeToggle />
           <Link
@@ -78,15 +44,6 @@ export default function LoginPage() {
           </p>
 
           <div className="space-y-3 mb-8">
-            <button
-              type="button"
-              onClick={handleDevLogin}
-              className="w-full h-12 rounded-full bg-gradient-to-r from-[#FF416C] to-[#FF4B2B] text-white text-xs font-bold uppercase tracking-wider hover:opacity-95 active:scale-[0.99] transition-all shadow-lg flex items-center justify-center gap-2 group cursor-pointer"
-            >
-              <span>Enter as Dev User (Local)</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </button>
-
             <a
               href="/api/auth/github"
               onClick={() => {

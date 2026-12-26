@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import {
@@ -74,11 +74,14 @@ interface AuditLog {
 }
 
 interface Invite {
+  id: string;
   projectId: string;
-  userId: string;
+  userId?: string;
+  inviteeId?: string;
   role: string;
-  invitedByUserId: string;
-  project: {
+  inviterId?: string;
+  invitedByUserId?: string;
+  project?: {
     id: string;
     name: string;
     description: string;
@@ -381,7 +384,7 @@ function DeleteAccountModal({
           <p className="text-sm text-on-surface-variant leading-relaxed">
             This action is{" "}
             <span className="font-bold text-on-surface">permanent</span> and
-            cannot be undone. All your environments, projects, and data will be
+            cannot be undone. All your sandboxes, projects, and data will be
             permanently wiped.
           </p>
           <div className="bg-error/10 border border-error/20 p-3 rounded-lg text-xs text-error font-mono">
@@ -487,7 +490,9 @@ export default function ProfilePage() {
     );
   }
 
-  const initials = (user.username || user.email || "devuser").slice(0, 2).toUpperCase();
+  const displayEmail = user.email || "";
+
+  const initials = (user.username || displayEmail || "User").slice(0, 2).toUpperCase();
   const rawEnvs = Array.isArray(environments)
     ? environments
     : (environments as any)?.sandboxes || [];
@@ -508,8 +513,10 @@ export default function ProfilePage() {
     };
   });
 
+  const effectiveActivities = Array.isArray(activities) ? activities : [];
+
   const pinnedEnvs = allEnvs.slice(0, 4);
-  const recentActivities = Array.isArray(activities) ? activities.slice(0, 5) : [];
+  const recentActivities = effectiveActivities.slice(0, 5);
 
   return (
     <div className="max-w-7xl mx-auto py-8">
@@ -534,8 +541,8 @@ export default function ProfilePage() {
           {[
             { id: "overview", label: "Overview", icon: Activity },
             {
-              id: "environments",
-              label: "Environments",
+              id: "sandboxes",
+              label: "Sandboxes",
               icon: BookOpen,
               count: user.envCount,
             },
@@ -585,11 +592,13 @@ export default function ProfilePage() {
           <div className="space-y-4 px-2">
             <div>
               <h1 className="text-2xl font-bold text-on-surface leading-tight">
-                {user.username || user.email.split("@")[0]}
+                {user.username || (displayEmail ? displayEmail.split("@")[0] : "User")}
               </h1>
-              <h2 className="text-xl text-on-surface-variant font-light">
-                {user.email}
-              </h2>
+              {displayEmail && (
+                <h2 className="text-xl text-on-surface-variant font-light">
+                  {displayEmail}
+                </h2>
+              )}
             </div>
 
             <button
@@ -618,15 +627,17 @@ export default function ProfilePage() {
                   {user.location}
                 </li>
               )}
-              <li className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-on-surface-variant" />
-                <a
-                  href={`mailto:${user.email}`}
-                  className="hover:text-primary-fixed"
-                >
-                  {user.email}
-                </a>
-              </li>
+              {displayEmail && (
+                <li className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-on-surface-variant" />
+                  <a
+                    href={`mailto:${displayEmail}`}
+                    className="hover:text-primary-fixed"
+                  >
+                    {displayEmail}
+                  </a>
+                </li>
+              )}
               {user.website && (
                 <li className="flex items-center gap-2">
                   <LinkIcon className="w-4 h-4 text-on-surface-variant" />
@@ -670,7 +681,7 @@ export default function ProfilePage() {
                 <div className="space-y-3">
                   {invites.map((invite) => (
                     <div
-                      key={invite.projectId}
+                      key={invite.id || invite.projectId}
                       className="bg-surface-container border border-outline-variant rounded-lg p-3 hover:border-primary-fixed/30 transition-colors"
                     >
                       <div className="flex items-center gap-2 min-w-0 mb-3">
@@ -687,7 +698,7 @@ export default function ProfilePage() {
                             onClick={async () => {
                               try {
                                 await fetchWithAuth(
-                                  `/api/projects/${invite.projectId}/invites/accept`,
+                                  `/api/invitations/${invite.id}/accept`,
                                   { method: "POST" },
                                 );
                                 toast.success("Invite accepted!");
@@ -699,7 +710,7 @@ export default function ProfilePage() {
                                 );
                               }
                             }}
-                            className="w-7 h-7 flex items-center justify-center bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded transition-colors"
+                            className="w-7 h-7 flex items-center justify-center bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 rounded transition-colors cursor-pointer"
                             title="Accept"
                           >
                             <CheckCircle2 className="w-4 h-4" />
@@ -708,7 +719,7 @@ export default function ProfilePage() {
                             onClick={async () => {
                               try {
                                 await fetchWithAuth(
-                                  `/api/projects/${invite.projectId}/invites/decline`,
+                                  `/api/invitations/${invite.id}/reject`,
                                   { method: "POST" },
                                 );
                                 toast.success("Invite declined");
@@ -719,7 +730,7 @@ export default function ProfilePage() {
                                 );
                               }
                             }}
-                            className="w-7 h-7 flex items-center justify-center bg-error/10 hover:bg-error/20 text-error rounded transition-colors"
+                            className="w-7 h-7 flex items-center justify-center bg-error/10 hover:bg-error/20 text-error rounded transition-colors cursor-pointer"
                             title="Decline"
                           >
                             <X className="w-4 h-4" />
@@ -749,7 +760,7 @@ export default function ProfilePage() {
 
                 {pinnedEnvs.length === 0 ? (
                   <div className="border border-outline-variant rounded-xl p-8 bg-surface-container-lowest text-center text-on-surface-variant">
-                    No environments created yet.{" "}
+                    No sandboxes created yet.{" "}
                     <Link
                       href="/upload"
                       className="text-primary-fixed hover:underline"
@@ -762,7 +773,7 @@ export default function ProfilePage() {
                     {pinnedEnvs.map((env) => (
                       <Link
                         key={env.id}
-                        href={`/environments/${env.id}`}
+                        href={`/sandboxes/${env.id}`}
                         className="border border-outline-variant rounded-xl p-4 bg-surface-container-lowest hover:border-primary-fixed/40 transition-all group flex flex-col justify-between"
                       >
                         <div>
@@ -801,7 +812,7 @@ export default function ProfilePage() {
               </div>
 
               {/* Contribution Graph */}
-              <ContributionGraph activities={activities || []} />
+              <ContributionGraph activities={effectiveActivities} />
 
               {/* Activity Feed */}
               <div className="mt-8">
@@ -843,12 +854,12 @@ export default function ProfilePage() {
             </>
           )}
 
-          {/* ── Environments Tab ── */}
-          {activeTab === "environments" && (
+          {/* ── Sandboxes Tab ── */}
+          {activeTab === "sandboxes" && (
             <div>
               <div className="flex items-center justify-between mb-4">
                 <p className="text-sm text-on-surface-variant">
-                  {allEnvs.length} environments
+                  {allEnvs.length} sandboxes
                 </p>
                 <Link
                   href="/upload"
@@ -861,7 +872,7 @@ export default function ProfilePage() {
                 <div className="border border-outline-variant rounded-xl p-12 bg-surface-container-lowest text-center">
                   <BookOpen className="w-12 h-12 mx-auto mb-4 text-on-surface-variant/50" />
                   <h3 className="text-lg font-semibold text-on-surface mb-2">
-                    No environments yet
+                    No sandboxes yet
                   </h3>
                   <p className="text-on-surface-variant mb-4">
                     Get started by creating your first sandbox.
@@ -870,7 +881,7 @@ export default function ProfilePage() {
                     href="/upload"
                     className="text-primary-fixed hover:underline font-semibold"
                   >
-                    Create environment →
+                    Create sandbox →
                   </Link>
                 </div>
               ) : (
@@ -878,7 +889,7 @@ export default function ProfilePage() {
                   {allEnvs.map((env) => (
                     <Link
                       key={env.id}
-                      href={`/environments/${env.id}`}
+                      href={`/sandboxes/${env.id}`}
                       className="block border border-outline-variant rounded-xl p-4 bg-surface-container-lowest hover:border-primary-fixed/40 transition-all group"
                     >
                       <div className="flex items-center justify-between">

@@ -6,6 +6,7 @@ package config
 import (
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -49,6 +50,9 @@ type Config struct {
 	// SandboxBaseDomain is e.g. "sandbox.localhost"; sandboxes get their own
 	// <subdomain>.sandbox.localhost.
 	SandboxBaseDomain string
+	// SandboxPublicBaseURL is the public browser-facing preview origin (e.g. "https://fedora.tail13c0e8.ts.net").
+	// When set, sandbox previews generate path-based URLs: <SandboxPublicBaseURL>/sandbox/<subdomain>/
+	SandboxPublicBaseURL string
 
 	// Builder selects the container build engine ("railpack", "nixpacks").
 	// Defaults to "railpack".
@@ -60,10 +64,13 @@ type Config struct {
 	// BuildKitHost is the endpoint for BuildKit (e.g. unix:///var/run/buildkit/buildkitd.sock).
 	BuildKitHost string
 
-	// DevAuth, when true (default if GITHUB_CLIENT_ID is unset), lets requests
-	// authenticate with a fake GitHub identity so the deploy loop is testable
-	// without OAuth round-trips.
+	// DevAuth, when true (only permitted in local development if GITHUB_CLIENT_ID is unset
+	// and ALLOW_DEV_AUTH=true), lets requests authenticate with a mock identity.
+	// It is strictly disabled in production.
 	DevAuth bool
+
+	// Environment identifies the deployment environment ("production", "development", "test").
+	Environment string
 
 	// MaxLifetimeSeconds caps how far expires_at may be extended from original
 	// creation (default 7 days).
@@ -121,6 +128,7 @@ func Load() (*Config, error) {
 		GatewayPort:               envIntDefault("GATEWAY_PORT", 8090),
 		FrontendURL:               envDefault("FRONTEND_URL", "http://localhost:3000"),
 		SandboxBaseDomain:         envDefault("SANDBOX_BASE_DOMAIN", "sandbox.localhost"),
+		SandboxPublicBaseURL:      envDefault("SANDBOX_PUBLIC_BASE_URL", ""),
 		Builder:                   strings.ToLower(envDefault("BUILDER", "railpack")),
 		NixpacksBin:               envDefault("NIXPACKS_BIN", "nixpacks"),
 		RailpackBin:               envDefault("RAILPACK_BIN", "railpack"),
@@ -135,7 +143,17 @@ func Load() (*Config, error) {
 		GatewayRateLimitRPS:       envIntDefault("GATEWAY_RATE_LIMIT_RPS", 100),
 		GatewayRateLimitBurst:     envIntDefault("GATEWAY_RATE_LIMIT_BURST", 200),
 		GatewayMaxBodyBytes:       envInt64Default("GATEWAY_MAX_BODY_BYTES", 32*1024*1024),
-		DevAuth:                   os.Getenv("GITHUB_CLIENT_ID") == "",
+		Environment:               strings.ToLower(envDefault("ENV", envDefault("ENVIRONMENT", envDefault("APP_ENV", "development")))),
+	}
+
+	if cfg.IsProduction() {
+		if cfg.GitHubClientID == "" || cfg.GitHubClientSecret == "" || cfg.GitHubOAuthCallbackURL == "" {
+			return nil, fmt.Errorf("config: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, and GITHUB_OAUTH_CALLBACK_URL are required in production")
+		}
+		cfg.DevAuth = false
+	} else {
+		// In development or test, DevAuth can only be enabled if explicitly allowed or when GITHUB_CLIENT_ID is empty
+		cfg.DevAuth = envBoolDefault("ALLOW_DEV_AUTH", cfg.GitHubClientID == "")
 	}
 
 	if err := cfg.decryptKey(); err != nil {
@@ -144,6 +162,15 @@ func Load() (*Config, error) {
 
 	if cfg.Builder != "nixpacks" && cfg.Builder != "railpack" && cfg.Builder != "dockerfile" {
 		return nil, fmt.Errorf("config: BUILDER must be one of [railpack, nixpacks, dockerfile], got %q", cfg.Builder)
+	}
+	if cfg.SandboxPublicBaseURL != "" {
+		u, err := url.Parse(cfg.SandboxPublicBaseURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return nil, fmt.Errorf("config: SANDBOX_PUBLIC_BASE_URL must be a valid http or https origin, got %q", cfg.SandboxPublicBaseURL)
+		}
+		if u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+			return nil, fmt.Errorf("config: SANDBOX_PUBLIC_BASE_URL must be an origin without credentials, path, query, or fragment, got %q", cfg.SandboxPublicBaseURL)
+		}
 	}
 	if cfg.DatabaseURL == "" || cfg.RedisURL == "" {
 		return nil, fmt.Errorf("config: DATABASE_URL and REDIS_URL are required (see .env.example)")
@@ -163,6 +190,11 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("config: BUILD_CONCURRENCY must be between 1 and 100, got %d", cfg.BuildConcurrency)
 	}
 	return cfg, nil
+}
+
+// IsProduction returns true if the environment is configured as production.
+func (c *Config) IsProduction() bool {
+	return strings.EqualFold(c.Environment, "production") || strings.EqualFold(c.Environment, "prod")
 }
 
 // decryptKey validates and decodes SECRETS_ENCRYPTION_KEY.

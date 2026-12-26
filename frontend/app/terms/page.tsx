@@ -1,5 +1,6 @@
 "use client";
 
+import { Logo } from "@/components/Logo";
 import React from "react";
 import Link from "next/link";
 import { Shield, AlertTriangle, CheckCircle2, RefreshCw, Cpu, ArrowLeft } from "lucide-react";
@@ -11,17 +12,7 @@ export default function TermsPage() {
       {/* Top Header */}
       <header className="sticky top-0 z-50 w-full px-4 sm:px-8 py-3 bg-surface/85 backdrop-blur-xl border-b border-outline-variant transition-colors">
         <div className="max-w-5xl mx-auto flex items-center justify-between h-12">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 hover:opacity-90 transition-opacity"
-          >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white font-bold text-xs shadow-md">
-              A
-            </div>
-            <span className="font-bold tracking-tight text-base text-on-surface">
-              API Sandbox
-            </span>
-          </Link>
+          <Logo href="/" />
 
           <div className="flex items-center gap-4 text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
             <Link
@@ -90,7 +81,7 @@ export default function TermsPage() {
               2. Best-Effort Isolation & Security Boundaries
             </h2>
             <p className="text-on-surface-variant">
-              Every sandbox operates within standard Linux container namespaces and cgroups, fortified optionally by Google gVisor (<code className="text-xs font-mono bg-surface-container px-1.5 py-0.5 rounded">runsc</code>) user-space kernel virtualization. While designed to prevent accidental cross-tenant interference:
+              Every sandbox operates within standard Linux container namespaces and cgroups with dropped capabilities and isolated network routing. While designed to prevent accidental cross-tenant interference:
             </p>
             <ul className="list-disc pl-5 space-y-2 text-on-surface-variant">
               <li>You agree not to intentionally exploit kernel vulnerabilities or attempt host privilege escalation.</li>
@@ -132,9 +123,7 @@ export default function TermsPage() {
       <footer className="w-full border-t border-outline-variant bg-surface-container-lowest/50 py-8 px-6 mt-12 transition-colors">
         <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-[#FF416C] to-[#FF4B2B] flex items-center justify-center text-white font-bold text-[10px]">
-              A
-            </div>
+            <Logo href="/" showName={false} imageClassName="w-5 h-5" />
             <span>© 2026 API Sandbox Links. All rights reserved.</span>
           </div>
           <div className="flex items-center gap-6">

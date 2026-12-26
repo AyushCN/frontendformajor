@@ -117,8 +117,19 @@ export const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
   }
   
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "An error occurred");
+    let errorMsg = "An error occurred";
+    try {
+      const data = await res.json();
+      errorMsg = data.error || data.message || (typeof data === "string" ? data : JSON.stringify(data));
+    } catch {
+      try {
+        const text = await res.text();
+        if (text) errorMsg = text;
+      } catch {
+        // ignore
+      }
+    }
+    throw new Error(errorMsg);
   }
   
   return res.json();

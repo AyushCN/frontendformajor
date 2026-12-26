@@ -3,8 +3,11 @@ package orchestrator
 import (
 	"context"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/api-sandbox-links/backend/internal/config"
@@ -178,7 +181,8 @@ type RunOptions struct {
 	NetworkName  string            // private per-sandbox network
 	Labels       map[string]string // extra labels (traefik, provenance)
 	User         string
-	Command      []string          // optional start command override
+	Command      []string        // optional start command override
+	Mounts       []runtime.Mount // bind or volume mounts (dev-preview path)
 }
 
 // RunResult reports where the container landed so callers can store it.
@@ -275,6 +279,14 @@ func (o *Orchestrator) RunSandbox(ctx context.Context, opts RunOptions) (*RunRes
 				"/run": "rw,noexec,nosuid,size=16m",
 			}
 		}
+		// Apply bind/volume mounts supplied by the caller (dev-preview path).
+		// A workspace bind mount is incompatible with ReadonlyRootfs because
+		// language runtimes (Flask reloader, go run, etc.) write restart markers
+		// and pip packages to the container's own writable layer.
+		if len(opts.Mounts) > 0 {
+			spec.Mounts = opts.Mounts
+			spec.ReadonlyRootfs = false
+		}
 		info, err := o.runner.Create(ctx, spec)
 		if err != nil {
 			return nil, fmt.Errorf("orchestrator: creating sandbox container: %w", err)
@@ -297,7 +309,25 @@ func (o *Orchestrator) RunSandbox(ctx context.Context, opts RunOptions) (*RunRes
 	if opts.User != "" {
 		cc.User = opts.User
 	}
+	if len(opts.Command) > 0 {
+		cc.Cmd = opts.Command
+	}
 	hc := sandboxHostConfig(o.cfg)
+	// Apply bind/volume mounts supplied by the caller (dev-preview path).
+	// A workspace bind mount is incompatible with ReadonlyRootfs because language
+	// runtimes (Flask reloader, go run, etc.) write to the container's own layer.
+	if len(opts.Mounts) > 0 {
+		hc.ReadonlyRootfs = false
+		for _, m := range opts.Mounts {
+			if m.Type == "bind" {
+				bindStr := m.Source + ":" + m.Target
+				if m.ReadOnly {
+					bindStr += ":ro"
+				}
+				hc.Binds = append(hc.Binds, bindStr)
+			}
+		}
+	}
 	nc := &network.NetworkingConfig{
 		EndpointsConfig: map[string]*network.EndpointSettings{
 			netName(opts.SandboxID): {NetworkID: ""},
@@ -399,6 +429,8 @@ func (o *Orchestrator) WaitHealthy(ctx context.Context, containerID, ip string, 
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 
+	client := &http.Client{Timeout: 2 * time.Second}
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -406,12 +438,26 @@ func (o *Orchestrator) WaitHealthy(ctx context.Context, containerID, ip string, 
 		case <-ticker.C:
 		}
 		conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, itoa(port)), 2*time.Second)
+		if err != nil {
+			if time.Now().After(deadline) {
+				return fmt.Errorf("orchestrator: container %s not healthy after %s (last err: %v)", containerID, timeout, err)
+			}
+			continue
+		}
+		conn.Close()
+
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s/", net.JoinHostPort(ip, itoa(port))), nil)
 		if err == nil {
-			conn.Close()
-			return nil
+			resp, err := client.Do(req)
+			if err == nil {
+				resp.Body.Close()
+				if resp.StatusCode >= 200 && resp.StatusCode < 400 {
+					return nil
+				}
+			}
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("orchestrator: container %s not healthy after %s (last err: %v)", containerID, timeout, err)
+			return fmt.Errorf("orchestrator: container %s did not become HTTP-ready after %s", containerID, timeout)
 		}
 	}
 }
@@ -426,7 +472,8 @@ var discoverPortCandidates = []int{8080, 8000, 3000, 5000, 5001, 4000, 9000, 888
 // planned (nixpacks-detected) port is tried first, then a set of well-known
 // app ports, returning the first one that accepts a TCP connection. App
 // startup can be slow (waiting on a database), so probing runs until timeout.
-func (o *Orchestrator) DiscoverPort(ctx context.Context, ip string, planned int, timeout time.Duration) (int, error) {
+// When containerID is provided, it proactively checks if the container exited.
+func (o *Orchestrator) DiscoverPort(ctx context.Context, ip string, planned int, timeout time.Duration, containerID ...string) (int, error) {
 	seen := map[int]bool{}
 	candidates := make([]int, 0, len(discoverPortCandidates)+1)
 	for _, p := range append([]int{planned}, discoverPortCandidates...) {
@@ -440,6 +487,27 @@ func (o *Orchestrator) DiscoverPort(ctx context.Context, ip string, planned int,
 		if ctx.Err() != nil {
 			return 0, fmt.Errorf("orchestrator: discovering app port: %w", ctx.Err())
 		}
+		// Periodically verify the container has not died prematurely
+		if len(containerID) > 0 && containerID[0] != "" && i%4 == 0 {
+			if inspect, err := o.docker.ContainerInspect(ctx, containerID[0]); err == nil {
+				if !inspect.State.Running {
+					logMsg := ""
+					if logsReader, lErr := o.docker.ContainerLogs(ctx, containerID[0], container.LogsOptions{
+						ShowStdout: true,
+						ShowStderr: true,
+						Tail:       "50",
+					}); lErr == nil {
+						if b, rErr := io.ReadAll(logsReader); rErr == nil {
+							logMsg = string(b)
+						}
+						logsReader.Close()
+					}
+					return 0, fmt.Errorf("container exited prematurely (status: %s, exit_code: %d): %s",
+						inspect.State.Status, inspect.State.ExitCode, strings.TrimSpace(logMsg))
+				}
+			}
+		}
+
 		port := candidates[i%len(candidates)]
 		conn, err := net.DialTimeout("tcp", net.JoinHostPort(ip, itoa(port)), 2*time.Second)
 		if err == nil {
